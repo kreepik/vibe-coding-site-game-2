@@ -1,0 +1,3752 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DARK WOODS: ESCAPE — Уровень 2 (Лесопилка и Топи)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Press+Start+2P&family=Rubik+Glitch&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #050807;
+            color: #f4f4f5;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+        .font-pixel {
+            font-family: 'Press Start 2P', monospace;
+        }
+        .font-glitch {
+            font-family: 'Rubik Glitch', cursive;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        .hotline-text-glow {
+            text-shadow: 2px 2px 0px #047857, -2px -2px 0px #ec4899;
+        }
+        .rarity-common { border-color: #9ca3af; box-shadow: 0 0 25px rgba(156, 163, 175, 0.35); }
+        .rarity-uncommon { border-color: #22c55e; box-shadow: 0 0 30px rgba(34, 197, 94, 0.45); }
+        .rarity-rare { border-color: #3b82f6; box-shadow: 0 0 35px rgba(59, 130, 246, 0.55); }
+        .rarity-epic { border-color: #a855f7; box-shadow: 0 0 40px rgba(168, 85, 247, 0.65); }
+        .rarity-legendary { border-color: #eab308; box-shadow: 0 0 48px rgba(234, 179, 8, 0.75); }
+        .rarity-mythic {
+            border-color: #f43f5e;
+            box-shadow: 0 0 55px rgba(244, 63, 94, 0.8), 0 0 25px rgba(6, 182, 212, 0.65);
+        }
+
+        .hotbar-slot {
+            transition: transform 0.1s ease, border-color 0.1s ease, background-color 0.1s ease;
+        }
+        .hotbar-slot.active {
+            border-color: #10b981;
+            background-color: rgba(16, 185, 129, 0.22);
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 0 14px rgba(16, 185, 129, 0.5);
+        }
+        .retro-btn {
+            background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+            border: 2px solid #6ee7b7;
+            box-shadow: 0 4px 0 #022c22, 0 0 20px rgba(16, 185, 129, 0.4);
+            transition: transform 0.08s, filter 0.1s;
+        }
+        .retro-btn:hover { filter: brightness(1.12); }
+        .retro-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #022c22; }
+
+        @keyframes pulseBadge {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-3px) scale(1.05); }
+        }
+        .badge-float {
+            animation: pulseBadge 1.6s ease-in-out infinite;
+        }
+        .scanlines {
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%,
+                rgba(0, 0, 0, 0.22) 50%
+            );
+            background-size: 100% 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer" class="relative w-full h-full">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Сканлайны, вспышка урона и отравления -->
+        <div class="scanlines absolute inset-0 pointer-events-none z-10"></div>
+        <div id="damageOverlay" class="absolute inset-0 pointer-events-none z-10 opacity-0 transition-opacity duration-150"
+             style="background: radial-gradient(circle, rgba(225,29,72,0) 45%, rgba(225,29,72,0.72) 100%);"></div>
+        <div id="poisonOverlay" class="absolute inset-0 pointer-events-none z-10 opacity-0 transition-opacity duration-200"
+             style="background: radial-gradient(circle, rgba(16,185,129,0) 50%, rgba(16,185,129,0.45) 100%);"></div>
+
+        <!-- ==================== ИГРОВОЙ HUD ==================== -->
+        <div id="hudOverlay" class="absolute inset-0 pointer-events-none p-3 sm:p-5 flex flex-col justify-between z-20">
+            <!-- Верхняя панель -->
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="bg-zinc-950/90 border border-emerald-500/50 px-4 py-3 rounded-xl shadow-lg">
+                    <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-emerald-400">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span id="questTitle">УРОВЕНЬ 2: НАЙТИ 3 КАНИСТРЫ БЕНЗИНА</span>
+                    </div>
+                    <div class="mt-2 flex items-center gap-3">
+                        <div class="w-44 sm:w-56 h-3 bg-zinc-900 border border-zinc-700 rounded-full overflow-hidden">
+                            <div id="fuelBar" class="h-full bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-400 transition-all duration-150" style="width: 0%;"></div>
+                        </div>
+                        <span id="fuelText" class="font-pixel text-xs text-amber-300">0 / 3</span>
+                    </div>
+                    <div id="questSubtext" class="text-[11px] text-zinc-400 mt-1.5">
+                        Обыскивайте постройки лесопилки, ищите костюмы в ящиках и обходите крокодилов.
+                    </div>
+                </div>
+
+                <div class="flex flex-col items-end gap-2">
+                    <div class="flex flex-wrap items-center gap-2.5 bg-zinc-950/90 border border-zinc-800 px-3.5 py-2.5 rounded-xl shadow-lg pointer-events-auto">
+                        <div class="flex items-center gap-1" title="Монеты">
+                            <span>🪙</span>
+                            <span id="coinsText" class="font-pixel text-xs text-yellow-400">50</span>
+                        </div>
+                        <div class="w-px h-4 bg-zinc-800"></div>
+                        <div class="flex items-center gap-1" title="Патроны">
+                            <span class="text-zinc-400 text-[10px] font-bold">ПАТРОНЫ:</span>
+                            <span id="ammoText" class="font-pixel text-xs text-white">20</span>
+                        </div>
+                        <div class="w-px h-4 bg-zinc-800"></div>
+                        <div class="flex items-center gap-1" title="Убито">
+                            <span class="text-zinc-400 text-[10px] font-bold">УБИТО:</span>
+                            <span id="killsText" class="font-pixel text-xs text-rose-400">0</span>
+                        </div>
+                        <div class="w-px h-4 bg-zinc-800"></div>
+                        <button id="suitBtn" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/50 text-[11px] font-bold text-emerald-300 cursor-pointer transition" title="Меню костюмов [C]">
+                            🧥 КОСТЮМЫ [C]
+                        </button>
+                        <button id="pauseBtn" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-bold text-amber-300 cursor-pointer transition" title="Пауза [ESC / P]">
+                            ⏸ ПАУЗА
+                        </button>
+                        <button id="soundToggleBtn" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-bold text-cyan-300 cursor-pointer transition">
+                            🔊 ЗВУК
+                        </button>
+                    </div>
+
+                    <div id="buffsBar" class="flex flex-wrap justify-end gap-2">
+                        <span id="badgeSuit" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/60 text-emerald-300 font-pixel text-[9px]">
+                            🧥 КУРТКА ВЫЖИВШЕГО
+                        </span>
+                        <span id="badgeBhop" class="hidden px-2.5 py-1 rounded-lg bg-yellow-500/20 border border-yellow-400 text-yellow-300 font-pixel text-[9px]">
+                            ⚡ БХОП [ПРОБЕЛ]
+                        </span>
+                        <span id="badgeSprint" class="hidden px-2.5 py-1 rounded-lg bg-purple-500/20 border border-purple-400 text-purple-300 font-pixel text-[9px]">
+                            🔥 АДРЕНАЛИН +50%
+                        </span>
+                        <span id="badgeGod" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/25 border border-rose-400 text-rose-200 font-pixel text-[9px]">
+                            👑 GOD MODE
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Центр экрана: Тосты, подсказка [E] и HUD освобождения из капкана/крокодила -->
+            <div class="flex flex-col items-center justify-center my-auto relative">
+                <div id="toastBanner" class="px-4 py-2 rounded-xl bg-zinc-950/95 border border-emerald-400/70 text-xs sm:text-sm font-bold text-emerald-300 shadow-xl opacity-0 transition-opacity duration-200 mb-16">
+                    Уведомление
+                </div>
+
+                <!-- HUD освобождения при попадании в капкан или хватке крокодила -->
+                <div id="escapeHud" class="hidden flex-col items-center bg-zinc-950/95 border-2 border-rose-500 rounded-2xl px-6 py-5 shadow-2xl badge-float">
+                    <div id="escapeReasonText" class="font-pixel text-[11px] text-rose-400 mb-3 text-center">
+                        ВЫ ПОПАЛИ В КАПКАН!
+                    </div>
+                    <div class="relative w-24 h-24 flex items-center justify-center my-1">
+                        <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="40" stroke="#27272a" stroke-width="10" fill="none" />
+                            <circle id="escapeCircleProgress" cx="50" cy="50" r="40" stroke="#f43f5e" stroke-width="10" fill="none"
+                                    stroke-linecap="round" stroke-dasharray="251.32" stroke-dashoffset="251.32" />
+                        </svg>
+                        <span id="escapePercentText" class="absolute font-pixel text-xs text-white">0%</span>
+                    </div>
+                    <div class="mt-3 flex items-center gap-2 text-xs font-bold text-amber-300">
+                        <span>ЖМИТЕ</span>
+                        <kbd class="px-2.5 py-1 bg-amber-400 text-zinc-950 font-pixel text-[10px] rounded">ПРОБЕЛ</kbd>
+                        <span>ЧТОБЫ ВЫРВАТЬСЯ!</span>
+                    </div>
+                </div>
+
+                <div id="interactBanner" class="mt-12 px-4 py-2 rounded-xl bg-zinc-950/95 border-2 border-amber-400 text-xs sm:text-sm font-bold text-white shadow-2xl hidden flex items-center gap-2.5 badge-float">
+                    <kbd class="px-2 py-0.5 bg-amber-400 text-zinc-950 font-pixel text-xs rounded">E</kbd>
+                    <span id="interactLabel">Взаимодействовать</span>
+                </div>
+            </div>
+
+            <!-- Нижняя панель -->
+            <div class="flex flex-col lg:flex-row items-center lg:items-end justify-between gap-3">
+                <div class="bg-zinc-950/90 border border-zinc-800 p-3.5 rounded-xl w-72 shadow-lg">
+                    <div class="flex justify-between items-center text-xs font-bold mb-1">
+                        <span class="text-rose-400">ЗДОРОВЬЕ</span>
+                        <span id="hpText" class="font-pixel text-xs text-white">100 / 100</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-zinc-900 rounded overflow-hidden border border-zinc-700 mb-2.5">
+                        <div id="hpBar" class="h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-150" style="width: 100%;"></div>
+                    </div>
+
+                    <div class="flex justify-between items-center text-[11px] font-bold mb-1">
+                        <span class="text-cyan-400">ВЫНОСЛИВОСТЬ [SHIFT]</span>
+                        <span id="staminaText" class="font-mono text-cyan-300">100%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-zinc-900 rounded overflow-hidden border border-zinc-700">
+                        <div id="staminaBar" class="h-full bg-gradient-to-r from-cyan-500 to-teal-300 transition-all duration-75" style="width: 100%;"></div>
+                    </div>
+                </div>
+
+                <div id="hotbarContainer" class="flex items-center gap-1 sm:gap-1.5 bg-zinc-950/90 border border-zinc-800 p-2 rounded-xl shadow-lg pointer-events-auto overflow-x-auto max-w-full"></div>
+
+                <div class="hidden sm:flex items-center gap-2 bg-zinc-950/90 border border-zinc-800 px-3.5 py-2.5 rounded-xl shadow-lg text-xs">
+                    <div class="pr-2.5 border-r border-zinc-800">
+                        <div class="text-[10px] text-zinc-400 font-bold">ФОНАРЬ [F]</div>
+                        <div id="flashlightHudState" class="font-pixel text-[10px] text-amber-400 mt-0.5">ВКЛ</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-zinc-400 font-bold">БЫСТРЫЙ ХИЛ [Q]</div>
+                        <div class="font-pixel text-[10px] text-emerald-400 mt-0.5">БИНТ / АПТЕЧКА</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== СТАРТОВОЕ СЮЖЕТНОЕ ОКНО ==================== -->
+        <div id="introModal" class="absolute inset-0 bg-black/85 flex items-center justify-center p-4 z-50">
+            <div class="max-w-xl w-full bg-zinc-950 border-2 border-rose-500/80 rounded-2xl p-6 sm:p-7 shadow-2xl">
+                <div class="flex items-center justify-between gap-2 text-[10px] font-pixel text-rose-400 uppercase tracking-widest mb-2">
+                    <span>ПРОТОКОЛ «ЧЁРНЫЕ ТОПИ» • УРОВЕНЬ 2</span>
+                    <span class="text-amber-400">🚗 ДВИГАТЕЛЬ ОТКАЗАЛ</span>
+                </div>
+                <h1 class="font-glitch text-3xl sm:text-4xl text-white hotline-text-glow mb-4">
+                    ЗАБРОШЕННАЯ ЛЕСОПИЛКА
+                </h1>
+                <div class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-4 text-xs sm:text-sm text-zinc-200 leading-relaxed space-y-3 mb-6">
+                    <p>
+                        В густом тумане старой лесопилки <span class="text-rose-400 font-bold">машина заглохла и дымит у обочины — пути назад нет</span>. Вокруг расползаются ядовитые змеи, пауки плетут сети, а в тёмных озёрах ждут крокодилы.
+                    </p>
+                    <p>
+                        Впереди за тяжёлыми железными воротами возвышается закрытое здание лаборатории, куда не пробраться без питания. <span class="text-emerald-300 font-bold">Единственный вариант спастись — найти 3 канистры с бензином, запустить генератор и выбраться через железные ворота в лабораторию</span>. Костюмы защиты ищите в ящиках на карте!
+                    </p>
+                </div>
+                <button id="startIntroBtn" class="retro-btn w-full py-4 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">
+                    ВЫЙТИ ИЗ МАШИНЫ И НАЧАТЬ
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== МИНИ-ИГРА ГЕНЕРАТОРА (ЗАЛИВКА ТОПЛИВА) ==================== -->
+        <div id="generatorModal" class="absolute inset-0 bg-black/75 hidden items-center justify-center p-4 z-50">
+            <div class="max-w-md w-full bg-zinc-900 border-2 border-amber-400 rounded-2xl p-6 text-center shadow-2xl">
+                <div class="text-[10px] font-pixel text-amber-400 uppercase tracking-widest mb-2">
+                    ЗАПУСК ГЕНЕРАТОРА ВОРОТ
+                </div>
+                <h2 class="font-glitch text-3xl text-white hotline-text-glow mb-2">
+                    ЗАЛИВКА ТОПЛИВА
+                </h2>
+                <p class="text-xs sm:text-sm text-zinc-300 mb-4">
+                    Удерживайте <span class="text-amber-300 font-bold">ЛКМ</span> или <span class="text-amber-300 font-bold">ПРОБЕЛ</span>, чтобы залить весь бензин! <span class="text-rose-400 font-bold">Внимание: во время заливки вы уязвимы для атак!</span>
+                </p>
+
+                <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-4 mb-5">
+                    <div class="flex justify-between text-xs font-bold mb-2">
+                        <span class="text-amber-300">БАК ГЕНЕРАТОРА:</span>
+                        <span id="genProgressText" class="font-pixel text-xs text-emerald-400">0%</span>
+                    </div>
+                    <div class="w-full h-5 bg-zinc-900 rounded-full overflow-hidden border border-zinc-700 mb-2">
+                        <div id="genProgressBar" class="h-full bg-gradient-to-r from-amber-500 via-yellow-300 to-emerald-400 transition-all duration-75" style="width: 0%;"></div>
+                    </div>
+                    <div class="text-[11px] text-rose-300 font-semibold">
+                        Монстры рядом могут атаковать вас прямо во время заправки!
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button id="genPumpBtn" class="retro-btn flex-1 py-3.5 rounded-xl font-pixel text-xs text-white cursor-pointer">
+                        ⛽ ЛИТЬ БЕНЗИН
+                    </button>
+                    <button id="genCancelBtn" class="px-4 py-3.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 font-pixel text-[10px] text-zinc-300 cursor-pointer">
+                        ОТОЙТИ [ESC]
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== МЕНЮ КОСТЮМОВ [C] ==================== -->
+        <div id="suitModal" class="absolute inset-0 bg-black/85 hidden items-center justify-center p-4 z-50">
+            <div class="max-w-lg w-full bg-zinc-900 border-2 border-emerald-400 rounded-2xl p-6 shadow-2xl">
+                <div class="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+                    <div>
+                        <div class="text-[10px] font-pixel text-emerald-400 uppercase">ГАРДЕРОБ ВЫЖИВШЕГО</div>
+                        <h3 class="font-pixel text-sm sm:text-base text-white mt-1">ВЫБОР КОСТЮМА</h3>
+                    </div>
+                    <button id="closeSuitBtn" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 cursor-pointer">
+                        ЗАКРЫТЬ [C]
+                    </button>
+                </div>
+                <div id="suitList" class="space-y-2.5 max-h-80 overflow-y-auto pr-1"></div>
+            </div>
+        </div>
+
+        <!-- ==================== СЕКРЕТНОЕ АДМИН-МЕНЮ [код: admin] ==================== -->
+        <div id="adminModal" class="absolute inset-0 bg-black/90 hidden items-center justify-center p-4 z-50">
+            <div class="max-w-2xl w-full bg-zinc-950 border-2 border-fuchsia-500 rounded-2xl p-6 shadow-2xl">
+                <div class="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+                    <div>
+                        <div class="text-[10px] font-pixel text-fuchsia-400 uppercase tracking-widest">SECRET OVERRIDE CONSOLE</div>
+                        <h3 class="font-pixel text-sm sm:text-base text-white mt-1">🛠 ADMIN ПАНЕЛЬ (УРОВЕНЬ 2)</h3>
+                    </div>
+                    <button id="closeAdminBtn" class="px-3 py-1.5 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-500 text-xs font-bold text-white cursor-pointer">
+                        ЗАКРЫТЬ [ESC]
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4 text-xs">
+                    <button id="admCoinsBtn" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-yellow-500/50 text-yellow-300 font-bold cursor-pointer">
+                        🪙 +500 Монет
+                    </button>
+                    <button id="admAmmoBtn" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-cyan-500/50 text-cyan-300 font-bold cursor-pointer">
+                        📦 +100 Патронов
+                    </button>
+                    <button id="admHealBtn" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-emerald-500/50 text-emerald-300 font-bold cursor-pointer">
+                        ❤️ Полное HP
+                    </button>
+                    <button id="admGodBtn" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-rose-500/50 text-rose-300 font-bold cursor-pointer">
+                        👑 God Mode: ВЫКЛ
+                    </button>
+                    <button id="admFuelBtn" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-amber-500/50 text-amber-300 font-bold cursor-pointer">
+                        ⛽ Все 3 канистры
+                    </button>
+                    <button id="admTpGateBtn" class="p-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-purple-500/50 text-purple-300 font-bold cursor-pointer">
+                        🚪 К воротам
+                    </button>
+                </div>
+
+                <div class="text-[11px] font-bold text-zinc-400 uppercase mb-2">Выдать предмет или оружие:</div>
+                <div id="adminItemsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1"></div>
+            </div>
+        </div>
+
+        <!-- ==================== КАРТОЧКА ПОЛУЧЕНИЯ ЛУТА ==================== -->
+        <div id="lootModal" class="absolute inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
+            <div id="lootCard" class="max-w-md w-full bg-zinc-900 border-4 rounded-2xl p-6 text-center rarity-common transform transition-all">
+                <div id="lootRarityBadge" class="inline-block px-3.5 py-1 rounded-full text-[10px] font-pixel uppercase tracking-wider mb-3">
+                    ОБЫЧНОЕ
+                </div>
+                <div id="lootIcon" class="text-6xl my-3 drop-shadow-lg">🩹</div>
+                <h2 id="lootTitle" class="font-pixel text-lg sm:text-xl text-white mb-2">БИНТ</h2>
+                <p id="lootDesc" class="text-sm text-zinc-300 mb-4 leading-relaxed">Описание предмета</p>
+                <div id="lootStats" class="bg-zinc-950 border border-zinc-800 rounded-xl py-2.5 px-3 text-xs font-mono text-emerald-300 mb-5">
+                    Характеристики
+                </div>
+                <button id="claimLootBtn" class="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-pixel text-xs sm:text-sm font-bold cursor-pointer shadow-lg transition">
+                    ПОЛУЧИТЬ
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== ДИАЛОГ ТОРГОВЦА ==================== -->
+        <div id="traderModal" class="absolute inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
+            <div class="max-w-xl w-full bg-zinc-900 border-2 border-amber-500 rounded-2xl p-5 sm:p-6 shadow-2xl">
+                <div class="flex items-start justify-between border-b border-zinc-800 pb-4 mb-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-xl bg-zinc-950 border-2 border-amber-400 flex items-center justify-center text-2xl">
+                            🛒
+                        </div>
+                        <div>
+                            <h3 class="font-pixel text-sm sm:text-base text-amber-400">БОЛОТНЫЙ ТОРГОВЕЦ</h3>
+                            <p class="text-xs text-zinc-300 italic mt-1">
+                                «В топях ползают змеи, пауки плюются кислотой, а у озёр караулят крокодилы. Бери крюк или липучки!»
+                            </p>
+                        </div>
+                    </div>
+                    <div class="bg-zinc-950 border border-zinc-800 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                        <span>🪙</span>
+                        <span id="traderCoinsDisplay" class="font-pixel text-xs text-yellow-400">0</span>
+                    </div>
+                </div>
+                <div id="traderStockList" class="space-y-2.5 max-h-72 overflow-y-auto pr-1 mb-5"></div>
+                <button id="closeTraderBtn" class="w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 font-pixel text-xs text-white cursor-pointer">
+                    УЙТИ ОТ ЛАВКИ [E / ESC]
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== МЕНЮ ПАУЗЫ ==================== -->
+        <div id="pauseModal" class="absolute inset-0 bg-black/85 hidden items-center justify-center p-4 z-50">
+            <div class="max-w-md w-full bg-zinc-900 border-2 border-emerald-400 rounded-2xl p-6 text-center shadow-2xl">
+                <div class="text-[10px] font-pixel text-emerald-400 uppercase tracking-widest mb-2">ПАУЗА</div>
+                <h2 class="font-glitch text-3xl text-white hotline-text-glow mb-3">ЛЕСОПИЛКА И ТОПИ</h2>
+                <p class="text-xs sm:text-sm text-zinc-300 mb-6">
+                    Секретный код <span class="text-fuchsia-400 font-mono">admin</span> открывает админ-панель. Клавиша <span class="text-emerald-300 font-bold">C</span> открывает гардероб найденных костюмов.
+                </p>
+                <div class="space-y-3">
+                    <button id="resumeGameBtn" class="retro-btn w-full py-3.5 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">
+                        ПРОДОЛЖИТЬ [ESC / P]
+                    </button>
+                    <button id="restartFromPauseBtn" class="w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 font-pixel text-xs text-zinc-200 cursor-pointer">
+                        НАЧАТЬ УРОВЕНЬ ЗАНОВО
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== ЭКРАН ФИНАЛА УРОВНЯ 2 / ПОРАЖЕНИЯ ==================== -->
+        <div id="endScreen" class="absolute inset-0 bg-zinc-950/95 hidden flex-col items-center justify-center p-6 text-center z-50">
+            <div id="endBadge" class="px-3.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500 text-emerald-300 font-pixel text-[10px] mb-3">
+                УРОВЕНЬ 2 ПРОЙДЕН
+            </div>
+            <h2 id="endTitle" class="font-glitch text-4xl sm:text-5xl text-white hotline-text-glow mb-3">
+                ВОРОТА ОТКРЫТЫ!
+            </h2>
+            <p id="endDesc" class="text-sm sm:text-base text-zinc-300 max-w-md mb-6">
+                Генератор запущен, тяжёлые железные ворота распахнуты перед зданием лаборатории!
+            </p>
+            <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-7 max-w-md w-full">
+                <div class="bg-zinc-900 border border-zinc-800 p-3.5 rounded-xl">
+                    <div class="text-[10px] text-zinc-400 font-bold">УБИТО</div>
+                    <div id="statKills" class="font-pixel text-base sm:text-lg text-rose-400 mt-1">0</div>
+                </div>
+                <div class="bg-zinc-900 border border-zinc-800 p-3.5 rounded-xl">
+                    <div class="text-[10px] text-zinc-400 font-bold">МОНЕТЫ</div>
+                    <div id="statCoins" class="font-pixel text-base sm:text-lg text-yellow-400 mt-1">0</div>
+                </div>
+                <div class="bg-zinc-900 border border-zinc-800 p-3.5 rounded-xl">
+                    <div class="text-[10px] text-zinc-400 font-bold">ВРЕМЯ</div>
+                    <div id="statTime" class="font-pixel text-base sm:text-lg text-cyan-400 mt-1">0с</div>
+                </div>
+            </div>
+            <button id="restartBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">
+                ИГРАТЬ УРОВЕНЬ 2 СНОВА
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. СИНТЕЗАТОР ЗВУКОВ (WEB AUDIO API)
+         * ============================================================================
+         */
+        class AudioEngine2 {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            noise(duration, freq, type = 'lowpass', vol = 0.2) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const len = Math.floor(this.ctx.sampleRate * duration);
+                    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+                    const data = buf.getChannelData(0);
+                    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+                    const src = this.ctx.createBufferSource();
+                    src.buffer = buf;
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = type;
+                    filter.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    src.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    src.start();
+                } catch (e) {}
+            }
+
+            tone(f1, f2, duration, type = 'sawtooth', vol = 0.15) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(f1, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), this.ctx.currentTime + duration);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            }
+
+            step(onWood = false) {
+                if (onWood) this.tone(145, 70, 0.05, 'triangle', 0.09);
+                else this.noise(0.06, 480, 'bandpass', 0.07);
+            }
+
+            doorCreak() {
+                this.tone(185, 120, 0.16, 'triangle', 0.12);
+                this.noise(0.11, 620, 'bandpass', 0.08);
+            }
+
+            flashlight() {
+                this.tone(1350, 850, 0.035, 'square', 0.07);
+            }
+
+            slash(heavy = false) {
+                this.noise(heavy ? 0.24 : 0.13, heavy ? 850 : 1500, 'bandpass', heavy ? 0.25 : 0.16);
+                this.tone(heavy ? 280 : 420, 65, heavy ? 0.22 : 0.12, 'triangle', 0.14);
+            }
+
+            pistol() {
+                this.noise(0.16, 2400, 'lowpass', 0.35);
+                this.tone(340, 55, 0.14, 'sawtooth', 0.24);
+            }
+
+            revolver() {
+                this.noise(0.28, 1750, 'lowpass', 0.48);
+                this.tone(230, 38, 0.25, 'sawtooth', 0.34);
+            }
+
+            shotgun() {
+                this.noise(0.48, 1200, 'lowpass', 0.7);
+                this.tone(155, 25, 0.4, 'sawtooth', 0.5);
+            }
+
+            hookLaunch() {
+                this.tone(220, 780, 0.14, 'sawtooth', 0.22);
+                this.noise(0.12, 1900, 'bandpass', 0.2);
+            }
+
+            hookAttach() {
+                this.tone(520, 140, 0.12, 'square', 0.24);
+            }
+
+            stickyAttach() {
+                this.tone(310, 190, 0.08, 'sine', 0.22);
+            }
+
+            stickyExplosion() {
+                this.noise(0.95, 420, 'lowpass', 0.95);
+                this.tone(95, 18, 0.85, 'sawtooth', 0.72);
+            }
+
+            trapSnap() {
+                this.tone(760, 110, 0.14, 'square', 0.35);
+                this.noise(0.15, 2200, 'highpass', 0.32);
+            }
+
+            escapePress() {
+                this.tone(420, 620, 0.05, 'triangle', 0.16);
+            }
+
+            escapeSuccess() {
+                this.tone(380, 780, 0.18, 'sine', 0.22);
+            }
+
+            ripKill() {
+                this.noise(0.32, 1650, 'bandpass', 0.46);
+                this.noise(0.22, 420, 'lowpass', 0.38);
+                this.tone(260, 48, 0.26, 'sawtooth', 0.28);
+            }
+
+            playerHurt() {
+                this.tone(125, 42, 0.26, 'sawtooth', 0.34);
+                this.noise(0.16, 620, 'lowpass', 0.25);
+            }
+
+            coin() {
+                this.tone(1040, 1560, 0.11, 'sine', 0.14);
+            }
+
+            chest() {
+                this.tone(330, 660, 0.24, 'triangle', 0.18);
+            }
+
+            heal() {
+                this.tone(440, 880, 0.28, 'sine', 0.16);
+            }
+
+            gateOpen() {
+                this.tone(75, 42, 1.1, 'sawtooth', 0.38);
+                this.noise(1.0, 260, 'lowpass', 0.35);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 2. КОСТЮМЫ И ПРЕДМЕТЫ УРОВНЯ 2
+         * ============================================================================
+         */
+        const SUITS = {
+            survivor: {
+                id: 'survivor',
+                name: 'Куртка выжившего',
+                icon: '🧥',
+                jacketColor: '#0284c7',
+                trimColor: '#38bdf8',
+                desc: 'Стартовая куртка выжившего. Доступна с самого начала.'
+            },
+            hazmat: {
+                id: 'hazmat',
+                name: 'Костюм химзащиты «Болото»',
+                icon: '☣️',
+                jacketColor: '#ca8a04',
+                trimColor: '#fef08a',
+                poisonImmune: true,
+                desc: 'Полный иммунитет к яду змей и кислотным плевкам пауков.'
+            },
+            juggernaut: {
+                id: 'juggernaut',
+                name: 'Бронежилет штурмовика',
+                icon: '🛡️',
+                jacketColor: '#334155',
+                trimColor: '#94a3b8',
+                damageReduction: 0.3,
+                desc: 'Снижает получаемый урон от врагов и капканов на 30%.'
+            },
+            miami: {
+                id: 'miami',
+                name: 'Неоновый бомбер «Майами»',
+                icon: '🕶️',
+                jacketColor: '#db2777',
+                trimColor: '#22d3ee',
+                speedMult: 1.18,
+                coinMult: 1.35,
+                desc: '+18% к скорости передвижения и +35% монет с врагов.'
+            }
+        };
+
+        const ITEMS2 = {
+            knife: {
+                id: 'knife', name: 'Складной нож', category: 'weapon', kind: 'melee',
+                rarity: 'common', rarityName: 'СТАРТОВОЕ', icon: '🔪',
+                damage: 40, cooldown: 0.30, range: 66, arc: 1.15,
+                desc: 'Надёжный клинок для ближнего боя.',
+                stats: 'Урон: 40 • Быстрый удар'
+            },
+            suit_hazmat: {
+                id: 'suit_hazmat', name: 'Костюм химзащиты «Болото»', category: 'suit', suitId: 'hazmat',
+                rarity: 'epic', rarityName: 'КОСТЮМ • ЭПИЧЕСКОЕ', icon: '☣️',
+                desc: 'Открывает костюм химзащиты в гардеробе [C]: полный иммунитет к яду и кислоте.',
+                stats: 'Разблокирует костюм • Иммунитет к яду'
+            },
+            suit_juggernaut: {
+                id: 'suit_juggernaut', name: 'Бронежилет штурмовика', category: 'suit', suitId: 'juggernaut',
+                rarity: 'epic', rarityName: 'КОСТЮМ • ЭПИЧЕСКОЕ', icon: '🛡️',
+                desc: 'Открывает бронежилет в гардеробе [C]: снижает получаемый урон на 30%.',
+                stats: 'Разблокирует костюм • -30% урона'
+            },
+            suit_miami: {
+                id: 'suit_miami', name: 'Неоновый бомбер «Майами»', category: 'suit', suitId: 'miami',
+                rarity: 'legendary', rarityName: 'КОСТЮМ • ЛЕГЕНДАРНОЕ', icon: '🕶️',
+                desc: 'Открывает неоновый бомбер в гардеробе [C]: +18% к скорости и +35% монет.',
+                stats: 'Разблокирует костюм • +18% скорость'
+            },
+            pistol: {
+                id: 'pistol', name: 'Пистолет 9мм', category: 'weapon', kind: 'gun',
+                rarity: 'rare', rarityName: 'РЕДКОЕ', icon: '🔫',
+                damage: 50, cooldown: 0.24, pellets: 1, spread: 0.04, ammoCost: 1,
+                desc: 'Точный пистолет с подвижным затвором.',
+                stats: 'Урон: 50 • 1 патрон'
+            },
+            revolver: {
+                id: 'revolver', name: 'Револьвер .44 Магнум', category: 'weapon', kind: 'gun',
+                rarity: 'epic', rarityName: 'ЭПИЧЕСКОЕ', icon: '🤠',
+                damage: 120, cooldown: 0.45, pellets: 1, spread: 0.02, ammoCost: 1,
+                desc: 'Тяжёлый магнум, разрывающий врагов на куски.',
+                stats: 'Урон: 120 • Расчленёнка'
+            },
+            shotgun: {
+                id: 'shotgun', name: 'Двустволка «Мясник»', category: 'weapon', kind: 'gun',
+                rarity: 'legendary', rarityName: 'ЛЕГЕНДАРНОЕ', icon: '💥',
+                damage: 38, cooldown: 0.65, pellets: 8, spread: 0.28, ammoCost: 2,
+                desc: 'Мощный картечный дуплет в упор.',
+                stats: 'Урон: 38 × 8 • 2 патрона'
+            },
+            katana: {
+                id: 'katana', name: 'Катана «Кровавая Луна»', category: 'weapon', kind: 'melee',
+                rarity: 'legendary', rarityName: 'ЛЕГЕНДАРНОЕ', icon: '🗡️',
+                damage: 175, cooldown: 0.26, range: 105, arc: 2.3, cleave: true,
+                desc: 'Легендарный клинок, рубящий сразу несколько врагов.',
+                stats: 'Урон: 175 • Удар по площади'
+            },
+            hook: {
+                id: 'hook', name: 'Крюк-кошка', category: 'weapon', kind: 'hook',
+                rarity: 'legendary', rarityName: 'ЛЕГЕНДАРНОЕ', icon: '🪝',
+                damage: 35, cooldown: 0.65,
+                desc: 'Выстреливает трос и стремительно притягивает вас к цели, позволяя перелетать капканы и крокодилов.',
+                stats: 'Рывок-притяжение к цели'
+            },
+            sticky_bomb: {
+                id: 'sticky_bomb', name: 'Граната-липучка', category: 'weapon', kind: 'sticky',
+                rarity: 'mythic', rarityName: 'МИФИЧЕСКОЕ', icon: '🧨',
+                damage: 260, cooldown: 0.42,
+                desc: 'Прилипает к врагам, стенам и земле, затем взрывается с яркой вспышкой, громким грохотом и разрывает монстров на куски в широком радиусе!',
+                stats: 'Урон: 260 • Мощный взрыв и куски'
+            },
+            syringe_hp: {
+                id: 'syringe_hp', name: 'Шприц «Виталити +10»', category: 'consumable', kind: 'maxhp',
+                rarity: 'epic', rarityName: 'ЭПИЧЕСКОЕ', icon: '💉',
+                maxHpGain: 10,
+                desc: 'Навсегда увеличивает ваше максимальное здоровье на +10 HP и восполняет его.',
+                stats: '+10 к Макс. Здоровью навсегда'
+            },
+            bandage: {
+                id: 'bandage', name: 'Стерильный бинт', category: 'consumable', heal: 33,
+                rarity: 'common', rarityName: 'ОБЫЧНОЕ', icon: '🩹',
+                desc: 'Восстанавливает +33 HP и снимает отравление.',
+                stats: 'Лечение: +33 HP • Снимает яд'
+            },
+            medkit: {
+                id: 'medkit', name: 'Полевая аптечка', category: 'consumable', heal: 66,
+                rarity: 'uncommon', rarityName: 'НЕОБЫЧНОЕ', icon: '🧰',
+                desc: 'Восстанавливает +66 HP и снимает отравление.',
+                stats: 'Лечение: +66 HP • Снимает яд'
+            },
+            pill_bhop: {
+                id: 'pill_bhop', name: 'Таблетка «БХОП»', category: 'passive', buff: 'bhop',
+                rarity: 'legendary', rarityName: 'ЛЕГЕНДАРНОЕ', icon: '💊',
+                desc: 'Открывает распрыжку на Пробел с набором скорости.',
+                stats: 'Пассивно: БХОП на Пробел'
+            },
+            pill_sprint: {
+                id: 'pill_sprint', name: 'Таблетка Адреналина', category: 'passive', buff: 'sprint',
+                rarity: 'epic', rarityName: 'ЭПИЧЕСКОЕ', icon: '🧪',
+                desc: 'Увеличивает скорость бега на Shift на +50%.',
+                stats: 'Пассивно: +50% бег и стамина'
+            },
+            coins_pack: {
+                id: 'coins_pack', name: 'Связка монет', category: 'coins', amount: 25,
+                rarity: 'common', rarityName: 'ОБЫЧНОЕ', icon: '🪙',
+                desc: 'Монеты для болотного торговца.',
+                stats: '+25 монет'
+            },
+            ammo_pack: {
+                id: 'ammo_pack', name: 'Ящик патронов', category: 'ammo', amount: 14,
+                rarity: 'uncommon', rarityName: 'НЕОБЫЧНОЕ', icon: '📦',
+                desc: 'Патроны для огнестрельного оружия.',
+                stats: '+14 патронов'
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 3. ДВИЖОК УРОВНЯ 2: ЗАБРОШЕННАЯ ЛЕСОПИЛКА И ТОПИ
+         * ============================================================================
+         */
+        class Level2Game {
+            constructor() {
+                try {
+                    localStorage.removeItem('darkwoods_level1_loot');
+                    localStorage.removeItem('darkwoods_save_state');
+                } catch (e) {}
+
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.audio = new AudioEngine2();
+
+                this.worldWidth = 2500;
+                this.gateY = -7600;
+
+                this.state = 'MODAL';
+                this.startTime = performance.now();
+                this.pauseAccumulated = 0;
+                this.pauseStartedAt = 0;
+                this.elapsedSec = 0;
+                this.lastFrame = performance.now();
+
+                this.godMode = false;
+                this.adminBuffer = '';
+
+                this.fuelCollected = 0;
+                this.fuelNeeded = 3;
+                this.generatorRefueled = false;
+                this.gateOpenProgress = 0;
+
+                this.genMini = {
+                    active: false,
+                    progress: 0,
+                    pumping: false
+                };
+
+                this.trappedState = {
+                    active: false,
+                    source: null,
+                    crocRef: null,
+                    progress: 0,
+                    damageTimer: 0
+                };
+
+                this.brokenCar = {
+                    x: 86,
+                    y: 132,
+                    w: 96,
+                    h: 48,
+                    angle: -0.22
+                };
+                this.smokeParticles = [];
+                this.smokeTimer = 0.1;
+
+                // Стандартный стартовый набор с полным HP, без переноса лута из Уровня 1
+                this.player = {
+                    x: -24,
+                    y: 120,
+                    vx: 0,
+                    vy: 0,
+                    angle: -Math.PI / 2,
+                    radius: 18,
+                    hp: 100,
+                    maxHp: 100,
+                    stamina: 100,
+                    maxStamina: 100,
+                    coins: 50,
+                    ammo: 20,
+                    kills: 0,
+                    poisonTimer: 0,
+                    poisonTickTimer: 0,
+                    invuln: 0,
+                    flashlightOn: true,
+                    hasBhop: false,
+                    hasSprintBuff: false,
+                    z: 0,
+                    vz: 0,
+                    bhopSpeedBonus: 0,
+                    walkCycle: 0,
+                    stepTimer: 0,
+                    swingTimer: 0,
+                    swingDuration: 0.25,
+                    swingHitDone: false,
+                    recoil: 0,
+                    muzzleFlash: 0,
+                    attackCd: 0,
+                    hookTarget: null
+                };
+
+                // На старте доступен только костюм «Куртка выжившего»; остальные заблокированы до нахождения в луте
+                this.activeSuitId = 'survivor';
+                this.unlockedSuits = ['survivor'];
+                this.guaranteedSuitQueue = ['suit_hazmat', 'suit_juggernaut', 'suit_miami'];
+
+                this.inventory = new Array(9).fill(null);
+                this.inventory[0] = ITEMS2.knife;
+                this.activeSlot = 0;
+
+                this.camera = { x: -24, y: 120, shake: 0, flashAlpha: 0 };
+                this.mouse = { screenX: 0, screenY: 0, worldX: 0, worldY: 0, down: false };
+                this.keys = {};
+
+                this.buildings = [];
+                this.fuelCans = [];
+                this.traders = [];
+                this.lakes = [];
+                this.crocodiles = [];
+                this.traps = [];
+                this.trees = [];
+                this.rocks = [];
+                this.enemies = [];
+                this.enemyProjectiles = [];
+                this.bullets = [];
+                this.stickyBombs = [];
+                this.hookLine = null;
+                this.coinsDrops = [];
+                this.particles = [];
+                this.goreChunks = [];
+                this.stuckBlood = [];
+                this.bloodPools = [];
+                this.slashEffects = [];
+
+                this.spawnTimer = 2.0;
+                this.nearbyInteract = null;
+                this.pendingLoot = null;
+                this.toastTimer = null;
+
+                this.initWorld();
+            }
+
+            initWorld() {
+                const bConfigs = [
+                    { kind: 'shed',      x: -360, y: -900,  doorSide: 'right', chests: 1, hasFuel: true },
+                    { kind: 'sawmill',   x: 380,  y: -1950, doorSide: 'left',  chests: 2, hasFuel: false },
+                    { kind: 'warehouse', x: -410, y: -3250, doorSide: 'right', chests: 3, hasFuel: true },
+                    { kind: 'shed',      x: 360,  y: -4600, doorSide: 'left',  chests: 1, hasFuel: false },
+                    { kind: 'sawmill',   x: -390, y: -5950, doorSide: 'right', chests: 2, hasFuel: true },
+                    { kind: 'warehouse', x: 380,  y: -6950, doorSide: 'left',  chests: 2, hasFuel: false }
+                ];
+
+                bConfigs.forEach((c, idx) => {
+                    const dims = c.kind === 'shed'
+                        ? { w: 220, h: 180, doorLen: 64 }
+                        : c.kind === 'warehouse'
+                            ? { w: 360, h: 270, doorLen: 76 }
+                            : { w: 290, h: 225, doorLen: 68 };
+
+                    const halfW = dims.w / 2;
+                    const hingeX = c.doorSide === 'left' ? c.x - halfW + 7 : c.x + halfW - 7;
+                    const hingeY = c.y - dims.doorLen / 2;
+
+                    const chestOffsets = c.chests === 1
+                        ? [{ ox: -42, oy: 26 }]
+                        : c.chests === 2
+                            ? [{ ox: -52, oy: -46 }, { ox: 52, oy: 48 }]
+                            : [{ ox: -95, oy: -62 }, { ox: 95, oy: -62 }, { ox: 0, oy: 68 }];
+
+                    const chests = chestOffsets.map((off, chIdx) => ({
+                        id: `${idx}_${chIdx}`,
+                        x: c.x + off.ox,
+                        y: c.y + off.oy,
+                        opened: false
+                    }));
+
+                    const innerWalls = [];
+                    if (c.kind === 'sawmill') {
+                        innerWalls.push({ x1: c.x - 6, y1: c.y - dims.h / 2 + 14, x2: c.x + 6, y2: c.y - 26 });
+                        innerWalls.push({ x1: c.x - 6, y1: c.y + 26, x2: c.x + 6, y2: c.y + dims.h / 2 - 14 });
+                    } else if (c.kind === 'warehouse') {
+                        innerWalls.push({ x1: c.x - 20, y1: c.y - dims.h / 2 + 14, x2: c.x - 8, y2: c.y - 30 });
+                        innerWalls.push({ x1: c.x - 20, y1: c.y + 30, x2: c.x - 8, y2: c.y + dims.h / 2 - 14 });
+                    }
+
+                    this.buildings.push({
+                        id: idx,
+                        kind: c.kind,
+                        x: c.x,
+                        y: c.y,
+                        w: dims.w,
+                        h: dims.h,
+                        doorSide: c.doorSide,
+                        hingeX,
+                        hingeY,
+                        doorLength: dims.doorLen,
+                        doorAngle: 0,
+                        doorTargetAngle: 0,
+                        doorCreakCd: 0,
+                        chests,
+                        innerWalls,
+                        playerInside: false
+                    });
+
+                    if (c.hasFuel) {
+                        this.fuelCans.push({
+                            id: `fuel_${idx}`,
+                            x: c.x + (c.doorSide === 'left' ? 58 : -58),
+                            y: c.y + (idx === 0 ? -36 : 0),
+                            collected: false
+                        });
+                    }
+                });
+
+                this.traders = [
+                    { id: 0, x: 240, y: -1350, stock: this.createTraderStock() },
+                    { id: 1, x: -250, y: -4050, stock: this.createTraderStock() },
+                    { id: 2, x: 250, y: -6450, stock: this.createTraderStock() }
+                ];
+
+                this.lakes = [
+                    { x: -240, y: -1550, rx: 165, ry: 115 },
+                    { x: 250,  y: -3650, rx: 185, ry: 125 },
+                    { x: -230, y: -5350, rx: 170, ry: 115 },
+                    { x: 220,  y: -7150, rx: 160, ry: 105 }
+                ];
+
+                this.lakes.forEach((lk, i) => {
+                    this.crocodiles.push({
+                        id: i,
+                        lake: lk,
+                        x: lk.x,
+                        y: lk.y,
+                        vx: 0,
+                        vy: 0,
+                        angle: 0,
+                        hp: 150,
+                        maxHp: 150,
+                        attackCd: 0,
+                        swimPhase: i * 1.4
+                    });
+                });
+
+                const trapCoords = [
+                    { x: -160, y: -650 }, { x: 85, y: -1150 }, { x: -95, y: -2250 },
+                    { x: 140, y: -2850 }, { x: -120, y: -4350 }, { x: 95, y: -4950 },
+                    { x: -150, y: -6200 }, { x: 75, y: -6750 }, { x: -65, y: -7350 }
+                ];
+                trapCoords.forEach((tc, i) => {
+                    this.traps.push({
+                        id: i,
+                        x: tc.x,
+                        y: tc.y,
+                        triggered: false,
+                        resetTimer: 0
+                    });
+                });
+
+                for (let i = 0; i < 460; i++) {
+                    const tx = (Math.random() - 0.5) * (this.worldWidth - 120);
+                    const ty = 260 - Math.random() * (Math.abs(this.gateY) + 900);
+
+                    if (Math.abs(tx) < 95) continue;
+                    if (ty < this.gateY + 260 && ty > this.gateY - 300 && Math.abs(tx) < 380) continue;
+                    if (Math.hypot(tx - this.brokenCar.x, ty - this.brokenCar.y) < 130) continue;
+
+                    let bad = false;
+                    for (const b of this.buildings) {
+                        if (Math.abs(tx - b.x) < b.w * 0.8 && Math.abs(ty - b.y) < b.h * 0.8) {
+                            bad = true;
+                            break;
+                        }
+                    }
+                    for (const lk of this.lakes) {
+                        const nx = (tx - lk.x) / (lk.rx + 45);
+                        const ny = (ty - lk.y) / (lk.ry + 45);
+                        if (nx * nx + ny * ny < 1) {
+                            bad = true;
+                            break;
+                        }
+                    }
+                    for (const tr of this.traders) {
+                        if (Math.hypot(tx - tr.x, ty - tr.y) < 170) {
+                            bad = true;
+                            break;
+                        }
+                    }
+                    if (!bad) {
+                        if (i % 6 === 0) {
+                            this.rocks.push({
+                                x: tx,
+                                y: ty,
+                                r: 16 + Math.random() * 14
+                            });
+                        } else {
+                            this.trees.push({
+                                x: tx,
+                                y: ty,
+                                trunkRadius: 15,
+                                crownRadius: 46 + Math.random() * 22,
+                                isPine: Math.random() > 0.5
+                            });
+                        }
+                    }
+                }
+
+                this.generator = {
+                    x: -115,
+                    y: this.gateY + 85
+                };
+            }
+
+            rollChestItem() {
+                if (this.guaranteedSuitQueue.length > 0 && Math.random() < 0.65) {
+                    const nextSuitKey = this.guaranteedSuitQueue.shift();
+                    return ITEMS2[nextSuitKey];
+                }
+
+                const r = Math.random() * 100;
+                if (r < 22) {
+                    const qty = 1 + Math.floor(Math.random() * 10);
+                    return {
+                        ...ITEMS2.sticky_bomb,
+                        count: qty,
+                        stats: `В связке: ${qty} шт. • Урон: 260 • Взрыв и куски`
+                    };
+                } else if (r < 38) {
+                    return Math.random() < 0.5 ? ITEMS2.bandage : ITEMS2.coins_pack;
+                } else if (r < 54) {
+                    return Math.random() < 0.6 ? ITEMS2.medkit : ITEMS2.ammo_pack;
+                } else if (r < 68) {
+                    return ITEMS2.pistol;
+                } else if (r < 84) {
+                    const epics = [ITEMS2.revolver, ITEMS2.syringe_hp, ITEMS2.pill_sprint];
+                    return epics[Math.floor(Math.random() * epics.length)];
+                } else {
+                    const legs = [ITEMS2.shotgun, ITEMS2.katana, ITEMS2.hook, ITEMS2.pill_bhop];
+                    return legs[Math.floor(Math.random() * legs.length)];
+                }
+            }
+
+            createTraderStock() {
+                const pool = [
+                    { item: ITEMS2.bandage, price: 15 },
+                    { item: ITEMS2.medkit, price: 30 },
+                    { item: ITEMS2.ammo_pack, price: 22 },
+                    { item: ITEMS2.syringe_hp, price: 75 },
+                    { item: ITEMS2.hook, price: 110 },
+                    {
+                        item: {
+                            ...ITEMS2.sticky_bomb,
+                            count: 1 + Math.floor(Math.random() * 10),
+                            stats: 'Связка липучек (1-10 шт.) • Мощный взрыв'
+                        },
+                        price: 120
+                    },
+                    { item: ITEMS2.revolver, price: 85 },
+                    { item: ITEMS2.shotgun, price: 135 },
+                    { item: ITEMS2.katana, price: 140 },
+                    { item: ITEMS2.pill_bhop, price: 145 },
+                    { item: ITEMS2.pill_sprint, price: 95 }
+                ];
+                pool.sort(() => Math.random() - 0.5);
+                return pool.slice(0, 5).map(x => ({ ...x, sold: false }));
+            }
+
+            unlockSuit(suitId) {
+                const suit = SUITS[suitId];
+                if (!suit) return;
+                if (!this.unlockedSuits.includes(suitId)) {
+                    this.unlockedSuits.push(suitId);
+                }
+                this.activeSuitId = suitId;
+                document.getElementById('badgeSuit').textContent = `${suit.icon} ${suit.name.toUpperCase()}`;
+                this.audio.heal();
+                this.showToast(`Костюм разблокирован и надет: ${suit.name}!`);
+            }
+
+            grantItem(rawItem) {
+                const item = { ...rawItem };
+                if (item.category === 'suit') {
+                    this.unlockSuit(item.suitId);
+                } else if (item.category === 'coins') {
+                    this.player.coins += item.amount;
+                    this.audio.coin();
+                    this.showToast(`+${item.amount} монет!`);
+                } else if (item.category === 'ammo') {
+                    this.player.ammo += item.amount;
+                    this.audio.coin();
+                    this.showToast(`+${item.amount} патронов!`);
+                } else if (item.category === 'passive') {
+                    if (item.buff === 'bhop') {
+                        this.player.hasBhop = true;
+                        document.getElementById('badgeBhop').classList.remove('hidden');
+                        this.showToast('Открыт БХОП! Прыгайте на Пробел в движении!');
+                    } else if (item.buff === 'sprint') {
+                        this.player.hasSprintBuff = true;
+                        this.player.maxStamina = 150;
+                        this.player.stamina = 150;
+                        document.getElementById('badgeSprint').classList.remove('hidden');
+                        this.showToast('Адреналин: +50% скорость бега!');
+                    }
+                    this.audio.heal();
+                } else {
+                    if (item.kind === 'gun') {
+                        this.player.ammo += 8;
+                    }
+                    if (item.id === 'sticky_bomb' && !item.count) {
+                        item.count = 1 + Math.floor(Math.random() * 10);
+                    }
+                    let slot = this.inventory.findIndex(s => s === null);
+                    if (slot === -1) slot = this.activeSlot;
+                    this.inventory[slot] = item;
+                    this.activeSlot = slot;
+                    this.renderHotbar();
+                    this.audio.coin();
+                }
+                this.updateHUD();
+            }
+
+            renderHotbar() {
+                const container = document.getElementById('hotbarContainer');
+                container.innerHTML = '';
+                for (let i = 0; i < 9; i++) {
+                    const item = this.inventory[i];
+                    const active = i === this.activeSlot;
+                    const div = document.createElement('div');
+                    div.className = `hotbar-slot w-11 h-11 sm:w-12 sm:h-12 rounded-xl border-2 flex flex-col items-center justify-center relative cursor-pointer ${
+                        active ? 'active' : 'border-zinc-800 bg-zinc-900/90 hover:border-zinc-600'
+                    }`;
+                    const countBadge = (item && item.id === 'sticky_bomb' && item.count > 0)
+                        ? `<span class="absolute bottom-0.5 right-1 text-[9px] font-pixel text-rose-300">×${item.count}</span>`
+                        : '';
+                    div.innerHTML = `
+                        <span class="absolute top-0.5 left-1.5 text-[9px] font-mono text-zinc-500">${i + 1}</span>
+                        <span class="text-lg sm:text-xl">${item ? item.icon : ''}</span>
+                        ${countBadge}
+                    `;
+                    div.addEventListener('click', () => {
+                        this.activeSlot = i;
+                        this.renderHotbar();
+                    });
+                    container.appendChild(div);
+                }
+            }
+
+            showToast(msg) {
+                const el = document.getElementById('toastBanner');
+                el.textContent = msg;
+                el.style.opacity = '1';
+                clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+            }
+
+            resizeCanvas() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            }
+
+            closeIntroModal() {
+                document.getElementById('introModal').classList.add('hidden');
+                this.state = 'PLAYING';
+                this.startTime = performance.now();
+                this.pauseAccumulated = 0;
+            }
+
+            togglePause() {
+                if (!document.getElementById('introModal').classList.contains('hidden')) return;
+                if (this.state === 'PLAYING') {
+                    this.state = 'PAUSED';
+                    this.pauseStartedAt = performance.now();
+                    this.mouse.down = false;
+                    document.getElementById('pauseModal').classList.remove('hidden');
+                    document.getElementById('pauseModal').classList.add('flex');
+                } else if (this.state === 'PAUSED') {
+                    this.pauseAccumulated += performance.now() - this.pauseStartedAt;
+                    this.state = 'PLAYING';
+                    document.getElementById('pauseModal').classList.add('hidden');
+                    document.getElementById('pauseModal').classList.remove('flex');
+                }
+            }
+
+            openSuitModal() {
+                this.state = 'MODAL';
+                this.mouse.down = false;
+                const list = document.getElementById('suitList');
+                list.innerHTML = '';
+                Object.values(SUITS).forEach((s) => {
+                    const unlocked = this.unlockedSuits.includes(s.id);
+                    const equipped = this.activeSuitId === s.id;
+                    const row = document.createElement('div');
+                    row.className = `flex items-center justify-between p-3.5 rounded-xl border ${
+                        !unlocked
+                            ? 'bg-zinc-950/60 border-zinc-800/80 opacity-65'
+                            : equipped
+                                ? 'bg-emerald-950/50 border-emerald-400'
+                                : 'bg-zinc-950 border-zinc-800'
+                    }`;
+
+                    const iconHtml = unlocked
+                        ? `<span class="text-2xl">${s.icon}</span>`
+                        : `<span class="text-2xl grayscale brightness-50">🔒</span>`;
+
+                    const descText = unlocked
+                        ? s.desc
+                        : 'Заблокировано / Не найдено — найдите костюм в ящиках на карте.';
+
+                    const btnHtml = !unlocked
+                        ? `<button disabled class="px-3 py-2 rounded-lg font-pixel text-[9px] shrink-0 bg-zinc-900 border border-zinc-700 text-zinc-500 cursor-not-allowed">🔒 ЗАБЛОКИРОВАНО</button>`
+                        : `<button class="px-3 py-2 rounded-lg font-pixel text-[10px] shrink-0 cursor-pointer ${
+                            equipped ? 'bg-emerald-500 text-zinc-950 font-bold' : 'bg-zinc-800 hover:bg-zinc-700 text-white'
+                        }">${equipped ? 'НАДЕТО' : 'НАДЕТЬ'}</button>`;
+
+                    row.innerHTML = `
+                        <div class="flex items-center gap-3 pr-2">
+                            ${iconHtml}
+                            <div>
+                                <div class="text-sm font-bold ${unlocked ? 'text-white' : 'text-zinc-400'}">${s.name}</div>
+                                <div class="text-[11px] ${unlocked ? 'text-zinc-400' : 'text-rose-400/80'}">${descText}</div>
+                            </div>
+                        </div>
+                        ${btnHtml}
+                    `;
+
+                    if (unlocked) {
+                        row.querySelector('button').addEventListener('click', () => {
+                            this.activeSuitId = s.id;
+                            document.getElementById('badgeSuit').textContent = `${s.icon} ${s.name.toUpperCase()}`;
+                            this.showToast(`Надет костюм: ${s.name}`);
+                            this.openSuitModal();
+                        });
+                    }
+                    list.appendChild(row);
+                });
+                const m = document.getElementById('suitModal');
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+            }
+
+            closeSuitModal() {
+                document.getElementById('suitModal').classList.add('hidden');
+                document.getElementById('suitModal').classList.remove('flex');
+                this.state = 'PLAYING';
+            }
+
+            openAdminModal() {
+                this.state = 'MODAL';
+                this.mouse.down = false;
+                document.getElementById('admGodBtn').textContent = `👑 God Mode: ${this.godMode ? 'ВКЛ' : 'ВЫКЛ'}`;
+
+                const grid = document.getElementById('adminItemsGrid');
+                grid.innerHTML = '';
+                Object.values(ITEMS2).forEach((it) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-left flex items-center gap-2 cursor-pointer';
+                    btn.innerHTML = `<span class="text-lg">${it.icon}</span><span class="text-[11px] font-bold text-white truncate">${it.name}</span>`;
+                    btn.addEventListener('click', () => {
+                        if (it.id === 'sticky_bomb') {
+                            this.grantItem({ ...it, count: 10, stats: 'Связка 10 шт. • Мощный взрыв' });
+                        } else {
+                            this.grantItem(it);
+                        }
+                    });
+                    grid.appendChild(btn);
+                });
+
+                const m = document.getElementById('adminModal');
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+            }
+
+            closeAdminModal() {
+                document.getElementById('adminModal').classList.add('hidden');
+                document.getElementById('adminModal').classList.remove('flex');
+                this.state = 'PLAYING';
+            }
+
+            openGeneratorMinigame() {
+                if (this.generatorRefueled) return;
+                if (this.fuelCollected < this.fuelNeeded) {
+                    this.showToast(`Нужно собрать все ${this.fuelNeeded} канистры бензина! (${this.fuelCollected}/${this.fuelNeeded})`);
+                    return;
+                }
+                this.genMini.active = true;
+                this.genMini.progress = 0;
+                this.genMini.pumping = false;
+                this.state = 'MODAL';
+                this.mouse.down = false;
+
+                document.getElementById('genProgressBar').style.width = '0%';
+                document.getElementById('genProgressText').textContent = '0%';
+
+                const m = document.getElementById('generatorModal');
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+            }
+
+            closeGeneratorMinigame(success = false) {
+                this.genMini.active = false;
+                this.genMini.pumping = false;
+                const m = document.getElementById('generatorModal');
+                m.classList.add('hidden');
+                m.classList.remove('flex');
+                this.state = 'PLAYING';
+
+                if (success) {
+                    this.generatorRefueled = true;
+                    this.audio.gateOpen();
+                    this.camera.shake = 16;
+                    this.showToast('ГЕНЕРАТОР ЗАПУЩЕН! Железные ворота открываются — проходите вперёд!');
+                    this.updateHUD();
+                }
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => this.resizeCanvas());
+
+                document.getElementById('startIntroBtn').addEventListener('click', () => {
+                    this.audio.init();
+                    this.closeIntroModal();
+                });
+
+                document.getElementById('suitBtn').addEventListener('click', () => this.openSuitModal());
+                document.getElementById('closeSuitBtn').addEventListener('click', () => this.closeSuitModal());
+                document.getElementById('closeAdminBtn').addEventListener('click', () => this.closeAdminModal());
+
+                document.getElementById('admCoinsBtn').addEventListener('click', () => {
+                    this.player.coins += 500;
+                    this.audio.coin();
+                    this.updateHUD();
+                });
+                document.getElementById('admAmmoBtn').addEventListener('click', () => {
+                    this.player.ammo += 100;
+                    this.audio.coin();
+                    this.updateHUD();
+                });
+                document.getElementById('admHealBtn').addEventListener('click', () => {
+                    this.player.hp = this.player.maxHp;
+                    this.player.poisonTimer = 0;
+                    this.audio.heal();
+                    this.updateHUD();
+                });
+                document.getElementById('admGodBtn').addEventListener('click', () => {
+                    this.godMode = !this.godMode;
+                    document.getElementById('admGodBtn').textContent = `👑 God Mode: ${this.godMode ? 'ВКЛ' : 'ВЫКЛ'}`;
+                    document.getElementById('badgeGod').classList.toggle('hidden', !this.godMode);
+                });
+                document.getElementById('admFuelBtn').addEventListener('click', () => {
+                    this.fuelCans.forEach(fc => { fc.collected = true; });
+                    this.fuelCollected = this.fuelNeeded;
+                    this.audio.heal();
+                    this.updateHUD();
+                    this.showToast('Все 3 канистры получены! Идите к генератору.');
+                });
+                document.getElementById('admTpGateBtn').addEventListener('click', () => {
+                    this.player.x = 0;
+                    this.player.y = this.gateY + 140;
+                    this.camera.x = this.player.x;
+                    this.camera.y = this.player.y;
+                    this.closeAdminModal();
+                });
+
+                const genPumpBtn = document.getElementById('genPumpBtn');
+                genPumpBtn.addEventListener('mousedown', () => { this.genMini.pumping = true; });
+                genPumpBtn.addEventListener('mouseup', () => { this.genMini.pumping = false; });
+                genPumpBtn.addEventListener('mouseleave', () => { this.genMini.pumping = false; });
+                document.getElementById('genCancelBtn').addEventListener('click', () => this.closeGeneratorMinigame(false));
+
+                document.getElementById('pauseBtn').addEventListener('click', () => this.togglePause());
+                document.getElementById('resumeGameBtn').addEventListener('click', () => {
+                    if (this.state === 'PAUSED') this.togglePause();
+                });
+                document.getElementById('restartFromPauseBtn').addEventListener('click', () => window.location.reload());
+                document.getElementById('soundToggleBtn').addEventListener('click', () => {
+                    const muted = this.audio.toggleMute();
+                    document.getElementById('soundToggleBtn').textContent = muted ? '🔇 ВЫКЛ' : '🔊 ЗВУК';
+                });
+
+                document.getElementById('claimLootBtn').addEventListener('click', () => {
+                    if (this.pendingLoot) {
+                        this.grantItem(this.pendingLoot);
+                        this.pendingLoot = null;
+                    }
+                    document.getElementById('lootModal').classList.add('hidden');
+                    document.getElementById('lootModal').classList.remove('flex');
+                    this.state = 'PLAYING';
+                });
+
+                document.getElementById('closeTraderBtn').addEventListener('click', () => {
+                    document.getElementById('traderModal').classList.add('hidden');
+                    document.getElementById('traderModal').classList.remove('flex');
+                    this.state = 'PLAYING';
+                });
+
+                document.getElementById('restartBtn').addEventListener('click', () => window.location.reload());
+
+                window.addEventListener('mousemove', (e) => {
+                    this.mouse.screenX = e.clientX;
+                    this.mouse.screenY = e.clientY;
+                });
+
+                window.addEventListener('mousedown', (e) => {
+                    this.audio.init();
+                    if (this.genMini.active && e.button === 0) {
+                        this.genMini.pumping = true;
+                        return;
+                    }
+                    if (this.state !== 'PLAYING') return;
+                    if (e.target.closest('button') || e.target.closest('.hotbar-slot')) return;
+                    if (e.button === 0 && !this.trappedState.active) {
+                        this.mouse.down = true;
+                        this.performPrimaryAction();
+                    }
+                });
+
+                window.addEventListener('mouseup', (e) => {
+                    if (e.button === 0) {
+                        this.mouse.down = false;
+                        this.genMini.pumping = false;
+                    }
+                });
+
+                window.addEventListener('wheel', (e) => {
+                    if (this.state !== 'PLAYING') return;
+                    const dir = e.deltaY > 0 ? 1 : -1;
+                    this.activeSlot = (this.activeSlot + dir + 9) % 9;
+                    this.renderHotbar();
+                });
+
+                window.addEventListener('keydown', (e) => {
+                    this.keys[e.code] = true;
+
+                    if (e.key && e.key.length === 1 && /[a-zA-Zа-яА-Я]/.test(e.key)) {
+                        this.adminBuffer = (this.adminBuffer + e.key.toLowerCase()).slice(-5);
+                        if (this.adminBuffer === 'admin') {
+                            this.adminBuffer = '';
+                            if (!document.getElementById('adminModal').classList.contains('hidden')) {
+                                this.closeAdminModal();
+                            } else {
+                                this.openAdminModal();
+                            }
+                            return;
+                        }
+                    }
+
+                    if (!document.getElementById('introModal').classList.contains('hidden')) {
+                        if (e.code === 'Space' || e.code === 'Enter') {
+                            e.preventDefault();
+                            this.audio.init();
+                            this.closeIntroModal();
+                        }
+                        return;
+                    }
+
+                    if (this.genMini.active) {
+                        if (e.code === 'Space') {
+                            e.preventDefault();
+                            this.genMini.pumping = true;
+                        } else if (e.code === 'Escape') {
+                            this.closeGeneratorMinigame(false);
+                        }
+                        return;
+                    }
+
+                    if (e.code === 'Escape' || e.code === 'KeyP') {
+                        if (!document.getElementById('adminModal').classList.contains('hidden')) {
+                            this.closeAdminModal();
+                            return;
+                        }
+                        if (!document.getElementById('suitModal').classList.contains('hidden')) {
+                            this.closeSuitModal();
+                            return;
+                        }
+                        if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+                            e.preventDefault();
+                            this.togglePause();
+                            return;
+                        }
+                    }
+
+                    if (e.code === 'KeyC') {
+                        if (this.state === 'PLAYING') {
+                            this.openSuitModal();
+                        } else if (!document.getElementById('suitModal').classList.contains('hidden')) {
+                            this.closeSuitModal();
+                        }
+                        return;
+                    }
+
+                    if (this.trappedState.active && e.code === 'Space') {
+                        e.preventDefault();
+                        this.trappedState.progress = Math.min(100, this.trappedState.progress + 18);
+                        this.audio.escapePress();
+                        if (this.trappedState.progress >= 100) {
+                            this.releaseFromTrapOrCroc();
+                        }
+                        return;
+                    }
+
+                    if (this.state === 'PLAYING') {
+                        if (e.code === 'KeyF') {
+                            this.player.flashlightOn = !this.player.flashlightOn;
+                            this.audio.flashlight();
+                            document.getElementById('flashlightHudState').textContent = this.player.flashlightOn ? 'ВКЛ' : 'ВЫКЛ';
+                        }
+                        if (e.code === 'KeyE') {
+                            this.interact();
+                        }
+                        if (e.code === 'KeyQ' || e.code === 'KeyH') {
+                            this.quickHeal();
+                        }
+                        if (e.code === 'Space' && !this.trappedState.active) {
+                            e.preventDefault();
+                            this.jump();
+                        }
+                        if (e.code.startsWith('Digit')) {
+                            const n = parseInt(e.code.replace('Digit', ''), 10);
+                            if (n >= 1 && n <= 9) {
+                                this.activeSlot = n - 1;
+                                this.renderHotbar();
+                            }
+                        }
+                    } else if (this.state === 'MODAL' && (e.code === 'KeyE' || e.code === 'Escape')) {
+                        if (!document.getElementById('traderModal').classList.contains('hidden')) {
+                            document.getElementById('closeTraderBtn').click();
+                        }
+                    }
+                });
+
+                window.addEventListener('keyup', (e) => {
+                    this.keys[e.code] = false;
+                    if (e.code === 'Space') {
+                        this.genMini.pumping = false;
+                    }
+                });
+            }
+
+            triggerTrapOrCroc(source, crocRef = null) {
+                if (this.trappedState.active || this.godMode) return;
+                this.trappedState.active = true;
+                this.trappedState.source = source;
+                this.trappedState.crocRef = crocRef;
+                this.trappedState.progress = 0;
+                this.trappedState.damageTimer = 0.9;
+                this.player.vx = 0;
+                this.player.vy = 0;
+                this.audio.trapSnap();
+                this.camera.shake = 14;
+
+                const suit = SUITS[this.activeSuitId];
+                const rawDmg = source === 'croc' ? 24 : 18;
+                const finalDmg = suit.damageReduction ? rawDmg * (1 - suit.damageReduction) : rawDmg;
+                this.damagePlayer(finalDmg, false);
+
+                document.getElementById('escapeReasonText').textContent =
+                    source === 'croc' ? 'КРОКОДИЛ СХВАТИЛ ВАС!' : 'ВЫ ПОПАЛИ В КАПКАН!';
+                document.getElementById('escapeHud').classList.remove('hidden');
+                document.getElementById('escapeHud').classList.add('flex');
+                this.updateEscapeHud();
+            }
+
+            releaseFromTrapOrCroc() {
+                this.trappedState.active = false;
+                this.trappedState.source = null;
+                this.trappedState.crocRef = null;
+                this.trappedState.progress = 0;
+                this.player.invuln = 1.0;
+                this.audio.escapeSuccess();
+                this.showToast('Вы вырвались!');
+                document.getElementById('escapeHud').classList.add('hidden');
+                document.getElementById('escapeHud').classList.remove('flex');
+            }
+
+            updateEscapeHud() {
+                const pct = Math.min(100, Math.round(this.trappedState.progress));
+                const circ = 251.32;
+                const offset = circ - (pct / 100) * circ;
+                document.getElementById('escapeCircleProgress').style.strokeDashoffset = String(offset);
+                document.getElementById('escapePercentText').textContent = `${pct}%`;
+            }
+
+            damagePlayer(amount, isPoison = false) {
+                if (this.godMode) return;
+                const suit = SUITS[this.activeSuitId];
+                if (isPoison && suit.poisonImmune) return;
+                if (!isPoison && this.player.invuln > 0) return;
+
+                let dmg = amount;
+                if (!isPoison && suit.damageReduction) {
+                    dmg *= (1 - suit.damageReduction);
+                }
+
+                this.player.hp -= dmg;
+                if (!isPoison) {
+                    this.player.invuln = 0.55;
+                    this.audio.playerHurt();
+                }
+
+                const ov = document.getElementById('damageOverlay');
+                ov.style.opacity = '1';
+                setTimeout(() => { ov.style.opacity = '0'; }, 160);
+
+                if (this.player.hp <= 0) {
+                    this.trappedState.active = false;
+                    this.genMini.active = false;
+                    document.getElementById('escapeHud').classList.add('hidden');
+                    document.getElementById('generatorModal').classList.add('hidden');
+                    document.getElementById('generatorModal').classList.remove('flex');
+                    this.updateHUD();
+                    this.finishGame(false);
+                }
+            }
+
+            jump() {
+                const p = this.player;
+                if (p.z > 0.1) return;
+                p.vz = 265;
+                if (p.hasBhop && Math.hypot(p.vx, p.vy) > 140) {
+                    p.bhopSpeedBonus = Math.min(340, p.bhopSpeedBonus + 65);
+                }
+            }
+
+            quickHeal() {
+                if (this.player.hp >= this.player.maxHp && this.player.poisonTimer <= 0) {
+                    this.showToast('Здоровье уже полное!');
+                    return;
+                }
+                const idx = this.inventory.findIndex(it => it && it.category === 'consumable' && it.kind !== 'maxhp');
+                if (idx === -1) {
+                    this.showToast('Нет бинтов или аптечек!');
+                    return;
+                }
+                const item = this.inventory[idx];
+                this.player.hp = Math.min(this.player.maxHp, this.player.hp + item.heal);
+                this.player.poisonTimer = 0;
+                this.inventory[idx] = null;
+                this.audio.heal();
+                this.showToast(`Использовано: ${item.name} (+${item.heal} HP)`);
+                this.renderHotbar();
+                this.updateHUD();
+            }
+
+            performPrimaryAction() {
+                const p = this.player;
+                if (p.attackCd > 0) return;
+                const item = this.inventory[this.activeSlot];
+                if (!item) return;
+
+                if (item.category === 'consumable') {
+                    if (item.kind === 'maxhp') {
+                        p.maxHp += item.maxHpGain;
+                        p.hp = Math.min(p.maxHp, p.hp + item.maxHpGain);
+                        this.inventory[this.activeSlot] = null;
+                        this.activeSlot = 0;
+                        this.audio.heal();
+                        this.showToast(`Макс. здоровье увеличено на +${item.maxHpGain}! (Теперь ${p.maxHp} HP)`);
+                        this.renderHotbar();
+                        this.updateHUD();
+                        return;
+                    }
+                    if (p.hp >= p.maxHp && p.poisonTimer <= 0) {
+                        this.showToast('Здоровье уже полное!');
+                        return;
+                    }
+                    p.hp = Math.min(p.maxHp, p.hp + item.heal);
+                    p.poisonTimer = 0;
+                    this.inventory[this.activeSlot] = null;
+                    this.activeSlot = 0;
+                    this.audio.heal();
+                    this.showToast(`Восстановлено +${item.heal} HP!`);
+                    this.renderHotbar();
+                    this.updateHUD();
+                    return;
+                }
+
+                p.attackCd = item.cooldown;
+
+                if (item.kind === 'melee') {
+                    p.swingTimer = item.cooldown * 0.85;
+                    p.swingDuration = p.swingTimer;
+                    p.swingHitDone = false;
+                    this.audio.slash(item.id === 'katana');
+                    this.slashEffects.push({
+                        x: p.x, y: p.y, angle: p.angle,
+                        range: item.range, arc: item.arc,
+                        color: item.id === 'katana' ? '#f43f5e' : '#38bdf8',
+                        life: 0.18, maxLife: 0.18
+                    });
+                } else if (item.kind === 'gun') {
+                    if (p.ammo < item.ammoCost) {
+                        this.showToast('Недостаточно патронов!');
+                        this.audio.flashlight();
+                        return;
+                    }
+                    p.ammo -= item.ammoCost;
+                    this.updateHUD();
+                    p.recoil = item.id === 'shotgun' ? 16 : 9;
+                    p.muzzleFlash = 0.065;
+                    if (item.id === 'pistol') this.audio.pistol();
+                    if (item.id === 'revolver') { this.audio.revolver(); this.camera.shake = 6; }
+                    if (item.id === 'shotgun') { this.audio.shotgun(); this.camera.shake = 16; }
+
+                    const muzzleX = p.x + Math.cos(p.angle) * 36;
+                    const muzzleY = p.y + Math.sin(p.angle) * 36;
+                    for (let i = 0; i < item.pellets; i++) {
+                        const a = p.angle + (Math.random() - 0.5) * item.spread;
+                        const spd = item.id === 'shotgun' ? (980 + Math.random() * 180) : 1250;
+                        this.bullets.push({
+                            x: muzzleX, y: muzzleY,
+                            vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+                            damage: item.damage, weaponId: item.id,
+                            isShotgun: item.id === 'shotgun',
+                            life: item.id === 'shotgun' ? 0.34 : 0.65
+                        });
+                    }
+                } else if (item.kind === 'sticky') {
+                    if (!item.count || item.count <= 0) {
+                        this.showToast('Гранат-липучек больше нет!');
+                        return;
+                    }
+                    item.count--;
+                    this.audio.flashlight();
+                    const speed = 560;
+                    this.stickyBombs.push({
+                        x: p.x + Math.cos(p.angle) * 24,
+                        y: p.y + Math.sin(p.angle) * 24,
+                        vx: Math.cos(p.angle) * speed,
+                        vy: Math.sin(p.angle) * speed,
+                        stuck: false,
+                        attachedEnemy: null,
+                        fuse: 1.45,
+                        blinkPhase: 0
+                    });
+                    if (item.count <= 0) {
+                        this.inventory[this.activeSlot] = null;
+                        this.activeSlot = 0;
+                    }
+                    this.renderHotbar();
+                } else if (item.kind === 'hook') {
+                    this.audio.hookLaunch();
+                    const maxReach = 340;
+                    let targetX = p.x + Math.cos(p.angle) * maxReach;
+                    let targetY = p.y + Math.sin(p.angle) * maxReach;
+
+                    for (const en of this.enemies) {
+                        const d = Math.hypot(en.x - p.x, en.y - p.y);
+                        if (d < maxReach && d > 35) {
+                            const angDiff = Math.abs(this.normalizeAngle(Math.atan2(en.y - p.y, en.x - p.x) - p.angle));
+                            if (angDiff < 0.25) {
+                                targetX = en.x;
+                                targetY = en.y;
+                                break;
+                            }
+                        }
+                    }
+
+                    p.hookTarget = { x: targetX, y: targetY };
+                    this.hookLine = { x1: p.x, y1: p.y, x2: targetX, y2: targetY, life: 0.28 };
+                    this.audio.hookAttach();
+                }
+            }
+
+            normalizeAngle(a) {
+                while (a > Math.PI) a -= Math.PI * 2;
+                while (a < -Math.PI) a += Math.PI * 2;
+                return a;
+            }
+
+            isPointInBuildingWall(px, py) {
+                for (const cab of this.buildings) {
+                    const halfW = cab.w / 2;
+                    const halfH = cab.h / 2;
+                    const wt = 14;
+                    const dh = 34;
+
+                    const rects = [
+                        { x1: cab.x - halfW, y1: cab.y - halfH, x2: cab.x + halfW, y2: cab.y - halfH + wt },
+                        { x1: cab.x - halfW, y1: cab.y + halfH - wt, x2: cab.x + halfW, y2: cab.y + halfH },
+                        ...cab.innerWalls
+                    ];
+
+                    if (cab.doorSide === 'left') {
+                        rects.push({ x1: cab.x + halfW - wt, y1: cab.y - halfH, x2: cab.x + halfW, y2: cab.y + halfH });
+                        rects.push({ x1: cab.x - halfW, y1: cab.y - halfH, x2: cab.x - halfW + wt, y2: cab.y - dh });
+                        rects.push({ x1: cab.x - halfW, y1: cab.y + dh, x2: cab.x - halfW + wt, y2: cab.y + halfH });
+                    } else {
+                        rects.push({ x1: cab.x - halfW, y1: cab.y - halfH, x2: cab.x - halfW + wt, y2: cab.y + halfH });
+                        rects.push({ x1: cab.x + halfW - wt, y1: cab.y - halfH, x2: cab.x + halfW, y2: cab.y - dh });
+                        rects.push({ x1: cab.x + halfW - wt, y1: cab.y + dh, x2: cab.x + halfW, y2: cab.y + halfH });
+                    }
+
+                    for (const r of rects) {
+                        if (px >= r.x1 && px <= r.x2 && py >= r.y1 && py <= r.y2) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            segmentHitsWall(x1, y1, x2, y2) {
+                const dist = Math.hypot(x2 - x1, y2 - y1);
+                const steps = Math.max(1, Math.ceil(dist / 8));
+                for (let s = 1; s <= steps; s++) {
+                    const t = s / steps;
+                    const sx = x1 + (x2 - x1) * t;
+                    const sy = y1 + (y2 - y1) * t;
+                    if (this.isPointInBuildingWall(sx, sy)) {
+                        return { hit: true, x: sx, y: sy };
+                    }
+                }
+                return { hit: false, x: x2, y: y2 };
+            }
+
+            resolveMeleeHit() {
+                const p = this.player;
+                const item = this.inventory[this.activeSlot];
+                if (!item || item.kind !== 'melee') return;
+
+                let hitAny = false;
+                for (let i = this.enemies.length - 1; i >= 0; i--) {
+                    const en = this.enemies[i];
+                    const dx = en.x - p.x;
+                    const dy = en.y - p.y;
+                    if (Math.hypot(dx, dy) <= item.range + en.radius &&
+                        Math.abs(this.normalizeAngle(Math.atan2(dy, dx) - p.angle)) <= item.arc * 0.65) {
+                        this.hurtEnemy(i, item.damage, p.angle, item.id, false);
+                        hitAny = true;
+                        if (!item.cleave) break;
+                    }
+                }
+                if (hitAny) {
+                    this.audio.ripKill();
+                    this.camera.shake = 7;
+                }
+            }
+
+            detonateStickyBomb(bomb) {
+                this.audio.stickyExplosion();
+                this.camera.shake = 28;
+                this.camera.flashAlpha = 0.88;
+
+                this.spawnParticles(bomb.x, bomb.y, '#f43f5e', 48, 520);
+                this.spawnParticles(bomb.x, bomb.y, '#fef08a', 32, 440);
+                this.spawnParticles(bomb.x, bomb.y, '#22d3ee', 20, 360);
+
+                const radius = 230;
+                for (let i = this.enemies.length - 1; i >= 0; i--) {
+                    const en = this.enemies[i];
+                    const dx = en.x - bomb.x;
+                    const dy = en.y - bomb.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d <= radius) {
+                        const ang = Math.atan2(dy, dx);
+                        en.vx += Math.cos(ang) * 560;
+                        en.vy += Math.sin(ang) * 560;
+                        this.hurtEnemy(i, ITEMS2.sticky_bomb.damage, ang, 'sticky_bomb', true);
+                    }
+                }
+
+                for (const croc of this.crocodiles) {
+                    const d = Math.hypot(croc.x - bomb.x, croc.y - bomb.y);
+                    if (d <= radius) {
+                        croc.hp -= ITEMS2.sticky_bomb.damage;
+                        this.spawnBloodSpray(croc.x, croc.y, Math.atan2(croc.y - bomb.y, croc.x - bomb.x), 30);
+                    }
+                }
+            }
+
+            getGoreTier(weaponId, isExplosion = false) {
+                if (isExplosion || weaponId === 'sticky_bomb') return 4;
+                if (weaponId === 'shotgun' || weaponId === 'katana') return 3;
+                if (weaponId === 'revolver') return 2;
+                return 0;
+            }
+
+            spawnGoreChunks(enemy, hitAngle, tier) {
+                if (tier <= 0) return;
+                const count = tier === 4 ? 16 : (6 + tier * 3);
+                const palette = enemy.kind === 'spider'
+                    ? ['#292524', '#4d7c0f', '#84cc16', '#3f6212']
+                    : ['#14532d', '#15803d', '#991b1b', '#dc2626'];
+
+                for (let i = 0; i < count; i++) {
+                    const spread = (Math.random() - 0.5) * (1.2 + tier * 0.25);
+                    const spd = (180 + tier * 80) * (0.65 + Math.random() * 0.75);
+                    this.goreChunks.push({
+                        x: enemy.x + (Math.random() - 0.5) * 10,
+                        y: enemy.y + (Math.random() - 0.5) * 10,
+                        vx: Math.cos(hitAngle + spread) * spd,
+                        vy: Math.sin(hitAngle + spread) * spd,
+                        rot: Math.random() * Math.PI * 2,
+                        vrot: (Math.random() - 0.5) * 18,
+                        length: 10 + Math.random() * 10,
+                        width: 5 + Math.random() * 4,
+                        color: palette[Math.floor(Math.random() * palette.length)],
+                        trailTimer: 0,
+                        life: 18 + Math.random() * 8
+                    });
+                }
+            }
+
+            hurtEnemy(idx, damage, hitAngle, weaponId = 'knife', isExplosion = false) {
+                const en = this.enemies[idx];
+                if (!en) return;
+                const tier = this.getGoreTier(weaponId, isExplosion);
+                en.hp -= damage;
+                en.vx += Math.cos(hitAngle) * (150 + tier * 75);
+                en.vy += Math.sin(hitAngle) * (150 + tier * 75);
+
+                this.spawnBloodSpray(en.x, en.y, hitAngle, tier === 0 ? 8 : (20 + tier * 12));
+
+                if (en.hp <= 0) {
+                    this.audio.ripKill();
+                    this.spawnBloodSpray(en.x, en.y, hitAngle, tier === 0 ? 18 : (48 + tier * 20));
+                    this.spawnGoreChunks(en, hitAngle, tier);
+
+                    const baseR = (en.kind === 'spider' ? 24 : 16) + Math.random() * 8;
+                    const mult = tier === 0 ? 1.4 : (2.0 + tier * 0.35);
+                    this.bloodPools.push({
+                        x: en.x,
+                        y: en.y,
+                        radius: baseR * (0.85 + tier * 0.12),
+                        maxRadius: baseR * mult,
+                        spreadSpeed: 8 + tier * 3,
+                        blobs: Array.from({ length: 8 + tier * 2 }, () => {
+                            const a = Math.random() * Math.PI * 2;
+                            const dist = Math.random() * (14 + tier * 5);
+                            return {
+                                ox: Math.cos(a) * dist,
+                                oy: Math.sin(a) * dist,
+                                dx: Math.cos(a),
+                                dy: Math.sin(a),
+                                r: 6 + Math.random() * 9,
+                                maxR: 14 + tier * 3 + Math.random() * 9
+                            };
+                        })
+                    });
+
+                    const suit = SUITS[this.activeSuitId];
+                    const rawCoins = en.kind === 'spider' ? (24 + Math.floor(Math.random() * 14)) : (14 + Math.floor(Math.random() * 10));
+                    const coinsCount = Math.round(rawCoins * (suit.coinMult || 1));
+                    this.coinsDrops.push({ x: en.x, y: en.y, amount: coinsCount, bob: Math.random() * 6 });
+
+                    this.enemies.splice(idx, 1);
+                    this.player.kills++;
+                    this.updateHUD();
+                }
+            }
+
+            spawnBloodSpray(x, y, dirAngle, count) {
+                const shades = ['#e11d48', '#dc2626', '#991b1b', '#7f1d1d', '#be123c'];
+                for (let i = 0; i < count; i++) {
+                    const spread = (Math.random() - 0.5) * 1.65;
+                    const spd = 120 + Math.random() * 400;
+                    this.particles.push({
+                        type: 'blood',
+                        x, y,
+                        vx: Math.cos(dirAngle + spread) * spd,
+                        vy: Math.sin(dirAngle + spread) * spd,
+                        size: 4 + Math.floor(Math.random() * 5),
+                        color: shades[Math.floor(Math.random() * shades.length)],
+                        life: 0.25 + Math.random() * 0.35
+                    });
+                }
+            }
+
+            spawnParticles(x, y, color, count, maxSpeed) {
+                for (let i = 0; i < count; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const spd = 50 + Math.random() * maxSpeed;
+                    this.particles.push({
+                        type: 'spark',
+                        x, y,
+                        vx: Math.cos(a) * spd,
+                        vy: Math.sin(a) * spd,
+                        size: 3 + Math.random() * 4,
+                        color,
+                        life: 0.35 + Math.random() * 0.35
+                    });
+                }
+            }
+
+            spawnEnemy() {
+                if (this.player.y < this.gateY + 120) return;
+                const isSpider = Math.random() < 0.42;
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 480 + Math.random() * 220;
+                const ex = Math.max(-this.worldWidth / 2 + 80, Math.min(this.worldWidth / 2 - 80, this.player.x + Math.cos(angle) * dist));
+                const ey = Math.max(this.gateY + 140, Math.min(200, this.player.y + Math.sin(angle) * dist));
+
+                if (this.isPointInBuildingWall(ex, ey)) return;
+
+                this.enemies.push({
+                    kind: isSpider ? 'spider' : 'snake',
+                    x: ex,
+                    y: ey,
+                    vx: 0,
+                    vy: 0,
+                    angle: 0,
+                    hp: isSpider ? 120 : 65,
+                    maxHp: isSpider ? 120 : 65,
+                    damage: isSpider ? 20 : 15,
+                    speed: isSpider ? 155 : 235,
+                    radius: isSpider ? 22 : 15,
+                    attackCd: 0,
+                    spitCd: 2.2 + Math.random() * 1.5,
+                    slitherPhase: Math.random() * 10,
+                    runCycle: Math.random() * 10
+                });
+            }
+
+            updateDoorsAndCollisions(entity, isPlayer, dt) {
+                for (const cab of this.buildings) {
+                    const halfW = cab.w / 2;
+                    const halfH = cab.h / 2;
+                    const wt = 14;
+                    const dh = 34;
+
+                    if (isPlayer && cab.doorCreakCd > 0) cab.doorCreakCd -= dt;
+
+                    const doorX = cab.doorSide === 'left' ? cab.x - halfW + wt / 2 : cab.x + halfW - wt / 2;
+                    const nearDoor = Math.abs(entity.x - doorX) < entity.radius + 18 &&
+                                     entity.y > cab.y - dh - 6 && entity.y < cab.y + dh + 6;
+
+                    if (isPlayer && nearDoor) {
+                        const pushSign = cab.doorSide === 'left'
+                            ? (entity.x < doorX ? 1.35 : -1.35)
+                            : (entity.x > doorX ? -1.35 : 1.35);
+                        if (Math.abs(cab.doorTargetAngle) < 0.2 && cab.doorCreakCd <= 0) {
+                            this.audio.doorCreak();
+                            cab.doorCreakCd = 0.65;
+                        }
+                        cab.doorTargetAngle = pushSign;
+                    } else if (isPlayer) {
+                        cab.doorTargetAngle *= Math.pow(0.08, dt);
+                        if (Math.abs(cab.doorTargetAngle) < 0.02) cab.doorTargetAngle = 0;
+                    }
+
+                    if (isPlayer) {
+                        cab.doorAngle += (cab.doorTargetAngle - cab.doorAngle) * Math.min(1, 10 * dt);
+                    }
+
+                    const walls = [
+                        { x1: cab.x - halfW, y1: cab.y - halfH, x2: cab.x + halfW, y2: cab.y - halfH + wt },
+                        { x1: cab.x - halfW, y1: cab.y + halfH - wt, x2: cab.x + halfW, y2: cab.y + halfH },
+                        ...cab.innerWalls
+                    ];
+
+                    if (cab.doorSide === 'left') {
+                        walls.push({ x1: cab.x + halfW - wt, y1: cab.y - halfH, x2: cab.x + halfW, y2: cab.y + halfH });
+                        walls.push({ x1: cab.x - halfW, y1: cab.y - halfH, x2: cab.x - halfW + wt, y2: cab.y - dh });
+                        walls.push({ x1: cab.x - halfW, y1: cab.y + dh, x2: cab.x - halfW + wt, y2: cab.y + halfH });
+                    } else {
+                        walls.push({ x1: cab.x - halfW, y1: cab.y - halfH, x2: cab.x - halfW + wt, y2: cab.y + halfH });
+                        walls.push({ x1: cab.x + halfW - wt, y1: cab.y - halfH, x2: cab.x + halfW, y2: cab.y - dh });
+                        walls.push({ x1: cab.x + halfW - wt, y1: cab.y + dh, x2: cab.x + halfW, y2: cab.y + halfH });
+                    }
+
+                    if (!isPlayer) {
+                        walls.push({ x1: doorX - 10, y1: cab.y - dh, x2: doorX + 10, y2: cab.y + dh });
+                    }
+
+                    for (const w of walls) {
+                        const closestX = Math.max(w.x1, Math.min(entity.x, w.x2));
+                        const closestY = Math.max(w.y1, Math.min(entity.y, w.y2));
+                        const dx = entity.x - closestX;
+                        const dy = entity.y - closestY;
+                        const distSq = dx * dx + dy * dy;
+                        if (distSq < entity.radius * entity.radius) {
+                            const dist = Math.sqrt(distSq) || 0.001;
+                            const overlap = entity.radius - dist;
+                            entity.x += (dx / dist) * overlap;
+                            entity.y += (dy / dist) * overlap;
+                        }
+                    }
+                }
+            }
+
+            interact() {
+                if (!this.nearbyInteract) return;
+                const act = this.nearbyInteract;
+                if (act.type === 'chest') {
+                    act.data.opened = true;
+                    this.audio.chest();
+                    const loot = this.rollChestItem();
+                    this.openLootCard(loot);
+                } else if (act.type === 'fuel') {
+                    act.data.collected = true;
+                    this.fuelCollected++;
+                    this.audio.chest();
+                    this.showToast(`Канистра собрана! (${this.fuelCollected} / ${this.fuelNeeded})`);
+                    this.updateHUD();
+                } else if (act.type === 'generator') {
+                    this.openGeneratorMinigame();
+                } else if (act.type === 'trader') {
+                    this.openTraderDialog(act.data);
+                }
+            }
+
+            openLootCard(item) {
+                this.pendingLoot = item;
+                this.state = 'MODAL';
+                this.mouse.down = false;
+
+                const card = document.getElementById('lootCard');
+                card.className = `max-w-md w-full bg-zinc-900 border-4 rounded-2xl p-6 text-center rarity-${item.rarity}`;
+
+                const badge = document.getElementById('lootRarityBadge');
+                badge.textContent = item.rarityName;
+                const colors = {
+                    common: 'bg-zinc-700 text-zinc-200',
+                    uncommon: 'bg-emerald-500/25 text-emerald-300 border border-emerald-500',
+                    rare: 'bg-blue-500/25 text-blue-300 border border-blue-500',
+                    epic: 'bg-purple-500/25 text-purple-300 border border-purple-500',
+                    legendary: 'bg-yellow-500/25 text-yellow-300 border border-yellow-400',
+                    mythic: 'bg-rose-500/30 text-rose-200 border border-rose-400'
+                };
+                badge.className = `inline-block px-3.5 py-1 rounded-full text-[10px] font-pixel uppercase tracking-wider mb-3 ${colors[item.rarity]}`;
+
+                document.getElementById('lootIcon').textContent = item.icon;
+                document.getElementById('lootTitle').textContent = item.count ? `${item.name} (×${item.count})` : item.name;
+                document.getElementById('lootDesc').textContent = item.desc;
+                document.getElementById('lootStats').textContent = item.stats;
+
+                const modal = document.getElementById('lootModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            openTraderDialog(trader) {
+                this.state = 'MODAL';
+                this.mouse.down = false;
+                document.getElementById('traderCoinsDisplay').textContent = this.player.coins;
+                const list = document.getElementById('traderStockList');
+                list.innerHTML = '';
+
+                trader.stock.forEach((offer) => {
+                    const canBuy = !offer.sold && this.player.coins >= offer.price;
+                    const labelName = offer.item.count ? `${offer.item.name} (×${offer.item.count})` : offer.item.name;
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between bg-zinc-950/90 border border-zinc-800 p-3 rounded-xl';
+                    row.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">${offer.item.icon}</span>
+                            <div>
+                                <div class="text-sm font-bold text-white">${labelName}</div>
+                                <div class="text-[11px] text-zinc-400">${offer.item.stats}</div>
+                            </div>
+                        </div>
+                        <button class="px-3.5 py-2 rounded-lg font-pixel text-[10px] cursor-pointer ${
+                            offer.sold ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+                                : canBuy ? 'bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold'
+                                : 'bg-zinc-800 text-rose-400 opacity-75 cursor-not-allowed'
+                        }">
+                            ${offer.sold ? 'КУПЛЕНО' : `🪙 ${offer.price}`}
+                        </button>
+                    `;
+                    row.querySelector('button').addEventListener('click', () => {
+                        if (offer.sold || this.player.coins < offer.price) return;
+                        this.player.coins -= offer.price;
+                        offer.sold = true;
+                        this.grantItem(offer.item);
+                        this.openTraderDialog(trader);
+                    });
+                    list.appendChild(row);
+                });
+
+                const m = document.getElementById('traderModal');
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+            }
+
+            updateEnemiesAndHazards(dt, allowDamagePlayer = true) {
+                const p = this.player;
+                const suit = SUITS[this.activeSuitId];
+
+                if (p.poisonTimer > 0 && !suit.poisonImmune) {
+                    p.poisonTimer -= dt;
+                    p.poisonTickTimer -= dt;
+                    document.getElementById('poisonOverlay').style.opacity = '1';
+                    if (p.poisonTickTimer <= 0) {
+                        p.poisonTickTimer = 1.0;
+                        if (allowDamagePlayer) this.damagePlayer(4, true);
+                    }
+                } else {
+                    p.poisonTimer = 0;
+                    document.getElementById('poisonOverlay').style.opacity = '0';
+                }
+
+                this.spawnTimer -= dt;
+                if (this.spawnTimer <= 0 && this.enemies.length < 9) {
+                    this.spawnEnemy();
+                    this.spawnTimer = 3.0 + Math.random() * 1.8;
+                }
+
+                for (let i = 0; i < this.enemies.length; i++) {
+                    const en = this.enemies[i];
+                    if (en.attackCd > 0) en.attackCd -= dt;
+                    if (en.spitCd > 0) en.spitCd -= dt;
+
+                    const dx = p.x - en.x;
+                    const dy = p.y - en.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist < 760 && dist > 1) {
+                        en.angle = Math.atan2(dy, dx);
+                        const slither = en.kind === 'snake' ? Math.sin(en.slitherPhase += dt * 14) * 0.45 : 0;
+                        const moveAng = en.angle + slither;
+                        en.vx += (Math.cos(moveAng) * en.speed - en.vx) * Math.min(1, 8 * dt);
+                        en.vy += (Math.sin(moveAng) * en.speed - en.vy) * Math.min(1, 8 * dt);
+                        en.runCycle += dt * (en.kind === 'spider' ? 11 : 15);
+
+                        if (en.kind === 'spider' && dist > 130 && dist < 440 && en.spitCd <= 0) {
+                            en.spitCd = 3.2;
+                            this.enemyProjectiles.push({
+                                x: en.x + Math.cos(en.angle) * 20,
+                                y: en.y + Math.sin(en.angle) * 20,
+                                vx: Math.cos(en.angle) * 340,
+                                vy: Math.sin(en.angle) * 340,
+                                life: 1.5
+                            });
+                        }
+                    }
+
+                    en.x += en.vx * dt;
+                    en.y += en.vy * dt;
+                    this.updateDoorsAndCollisions(en, false, dt);
+
+                    if (allowDamagePlayer && dist < p.radius + en.radius + 8 && en.attackCd <= 0 && p.z < 12) {
+                        en.attackCd = 1.0;
+                        this.damagePlayer(en.damage, false);
+                        if (en.kind === 'snake' && !suit.poisonImmune && !this.godMode) {
+                            p.poisonTimer = 4.0;
+                            p.poisonTickTimer = 1.0;
+                        }
+                    }
+                }
+
+                for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+                    const pr = this.enemyProjectiles[i];
+                    const nextX = pr.x + pr.vx * dt;
+                    const nextY = pr.y + pr.vy * dt;
+                    pr.life -= dt;
+
+                    let remove = pr.life <= 0;
+                    if (!remove && this.segmentHitsWall(pr.x, pr.y, nextX, nextY).hit) {
+                        remove = true;
+                        this.spawnParticles(nextX, nextY, '#84cc16', 6, 120);
+                    }
+                    if (!remove && allowDamagePlayer && Math.hypot(nextX - p.x, nextY - p.y) < p.radius + 6 && p.z < 12) {
+                        remove = true;
+                        this.damagePlayer(12, false);
+                        if (!suit.poisonImmune && !this.godMode) {
+                            p.poisonTimer = 3.5;
+                            p.poisonTickTimer = 1.0;
+                        }
+                    }
+                    pr.x = nextX;
+                    pr.y = nextY;
+                    if (remove) this.enemyProjectiles.splice(i, 1);
+                }
+            }
+
+            update(dt) {
+                if (this.camera.flashAlpha > 0) {
+                    this.camera.flashAlpha = Math.max(0, this.camera.flashAlpha - dt * 2.4);
+                }
+
+                this.smokeTimer -= dt;
+                if (this.smokeTimer <= 0) {
+                    this.smokeTimer = 0.22;
+                    const car = this.brokenCar;
+                    const hoodOffset = 32;
+                    const sx = car.x + Math.cos(car.angle) * hoodOffset + (Math.random() - 0.5) * 10;
+                    const sy = car.y + Math.sin(car.angle) * hoodOffset + (Math.random() - 0.5) * 10;
+                    this.smokeParticles.push({
+                        x: sx,
+                        y: sy,
+                        vx: (Math.random() - 0.5) * 18,
+                        vy: -22 - Math.random() * 16,
+                        r: 6 + Math.random() * 5,
+                        alpha: 0.55,
+                        life: 1.4 + Math.random() * 0.6
+                    });
+                }
+                for (let i = this.smokeParticles.length - 1; i >= 0; i--) {
+                    const sm = this.smokeParticles[i];
+                    sm.x += sm.vx * dt;
+                    sm.y += sm.vy * dt;
+                    sm.r += 10 * dt;
+                    sm.life -= dt;
+                    sm.alpha = Math.max(0, (sm.life / 2.0) * 0.55);
+                    if (sm.life <= 0) this.smokeParticles.splice(i, 1);
+                }
+
+                if (this.genMini.active) {
+                    if (this.genMini.pumping) {
+                        this.genMini.progress = Math.min(100, this.genMini.progress + (100 / 7.5) * dt);
+                    }
+                    document.getElementById('genProgressBar').style.width = `${this.genMini.progress}%`;
+                    document.getElementById('genProgressText').textContent = `${Math.floor(this.genMini.progress)}%`;
+
+                    this.updateEnemiesAndHazards(dt, true);
+                    if (this.state !== 'PLAYING' && this.player.hp <= 0) return;
+
+                    if (this.genMini.progress >= 100) {
+                        this.closeGeneratorMinigame(true);
+                    }
+                    return;
+                }
+
+                if (this.state !== 'PLAYING') return;
+
+                this.elapsedSec = Math.floor((performance.now() - this.startTime - this.pauseAccumulated) / 1000);
+                const p = this.player;
+                const suit = SUITS[this.activeSuitId];
+
+                if (p.invuln > 0) p.invuln -= dt;
+                if (p.attackCd > 0) p.attackCd -= dt;
+                if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt * 55);
+                if (p.muzzleFlash > 0) p.muzzleFlash = Math.max(0, p.muzzleFlash - dt);
+                if (this.camera.shake > 0) this.camera.shake = Math.max(0, this.camera.shake - dt * 55);
+
+                if (this.generatorRefueled && this.gateOpenProgress < 1) {
+                    this.gateOpenProgress = Math.min(1, this.gateOpenProgress + dt * 0.45);
+                }
+
+                const sprinting = (this.keys['ShiftLeft'] || this.keys['ShiftRight']) && p.stamina > 2;
+
+                if (this.trappedState.active) {
+                    this.trappedState.progress = Math.max(0, this.trappedState.progress - 12 * dt);
+                    this.trappedState.damageTimer -= dt;
+                    if (this.trappedState.damageTimer <= 0) {
+                        this.trappedState.damageTimer = 1.0;
+                        this.damagePlayer(this.trappedState.source === 'croc' ? 14 : 8, false);
+                    }
+                    this.updateEscapeHud();
+                } else {
+                    if (p.hookTarget) {
+                        const dx = p.hookTarget.x - p.x;
+                        const dy = p.hookTarget.y - p.y;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist > 22) {
+                            p.x += (dx / dist) * 760 * dt;
+                            p.y += (dy / dist) * 760 * dt;
+                            p.invuln = 0.25;
+                        } else {
+                            p.hookTarget = null;
+                        }
+                    }
+
+                    if (p.z > 0 || p.vz !== 0) {
+                        p.z += p.vz * dt;
+                        p.vz -= 780 * dt;
+                        if (p.z <= 0) { p.z = 0; p.vz = 0; }
+                    }
+
+                    if (p.hasBhop && this.keys['Space'] && p.z === 0) {
+                        this.jump();
+                    }
+
+                    let ix = 0, iy = 0;
+                    if (this.keys['KeyW'] || this.keys['ArrowUp']) iy -= 1;
+                    if (this.keys['KeyS'] || this.keys['ArrowDown']) iy += 1;
+                    if (this.keys['KeyA'] || this.keys['ArrowLeft']) ix -= 1;
+                    if (this.keys['KeyD'] || this.keys['ArrowRight']) ix += 1;
+
+                    const moving = ix !== 0 || iy !== 0;
+                    if (moving) {
+                        const len = Math.hypot(ix, iy);
+                        ix /= len; iy /= len;
+                    } else {
+                        p.bhopSpeedBonus = Math.max(0, p.bhopSpeedBonus - 450 * dt);
+                    }
+
+                    const sprintActive = sprinting && moving;
+                    const sprintMult = p.hasSprintBuff ? 1.5 : 1.0;
+                    const suitSpeed = suit.speedMult || 1.0;
+                    const baseSpeed = (sprintActive ? (310 * sprintMult) : 205) * suitSpeed;
+                    const finalSpeed = baseSpeed + (p.hasBhop ? p.bhopSpeedBonus : 0);
+
+                    if (sprintActive) p.stamina = Math.max(0, p.stamina - (p.hasSprintBuff ? 15 : 24) * dt);
+                    else p.stamina = Math.min(p.maxStamina, p.stamina + (p.hasSprintBuff ? 24 : 16) * dt);
+
+                    p.vx += (ix * finalSpeed - p.vx) * Math.min(1, 14 * dt);
+                    p.vy += (iy * finalSpeed - p.vy) * Math.min(1, 14 * dt);
+
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                }
+
+                p.x = Math.max(-this.worldWidth / 2 + 40, Math.min(this.worldWidth / 2 - 40, p.x));
+                p.y = Math.max(this.gateY - 220, Math.min(260, p.y));
+
+                const car = this.brokenCar;
+                const carRx = car.w / 2;
+                const carRy = car.h / 2;
+                const cdx = p.x - car.x;
+                const cdy = p.y - car.y;
+                const cosA = Math.cos(-car.angle);
+                const sinA = Math.sin(-car.angle);
+                const localX = cdx * cosA - cdy * sinA;
+                const localY = cdx * sinA + cdy * cosA;
+                const clampedX = Math.max(-carRx, Math.min(carRx, localX));
+                const clampedY = Math.max(-carRy, Math.min(carRy, localY));
+                const diffX = localX - clampedX;
+                const diffY = localY - clampedY;
+                const distSq = diffX * diffX + diffY * diffY;
+                if (distSq < p.radius * p.radius) {
+                    const dist = Math.sqrt(distSq) || 0.001;
+                    const overlap = p.radius - dist;
+                    const nx = diffX / dist;
+                    const ny = diffY / dist;
+                    const worldNx = nx * Math.cos(car.angle) - ny * Math.sin(car.angle);
+                    const worldNy = nx * Math.sin(car.angle) + ny * Math.cos(car.angle);
+                    p.x += worldNx * overlap;
+                    p.y += worldNy * overlap;
+                }
+
+                const labFrontY = this.gateY - 245 + 185;
+                if (this.gateOpenProgress < 0.85 && p.y - p.radius < this.gateY && p.y + p.radius > this.gateY - 40) {
+                    if (p.y > this.gateY - 20) p.y = this.gateY + p.radius;
+                    else p.y = this.gateY - 40 - p.radius;
+                } else if (p.y - p.radius < labFrontY && Math.abs(p.x) < 190) {
+                    p.y = labFrontY + p.radius;
+                } else if (this.gateOpenProgress >= 0.85 && p.y < this.gateY - 12 && Math.abs(p.x) < 95) {
+                    this.finishGame(true);
+                    return;
+                }
+
+                for (const tree of this.trees) {
+                    const dx = p.x - tree.x;
+                    const dy = p.y - tree.y;
+                    const d = Math.hypot(dx, dy);
+                    const minD = p.radius + tree.trunkRadius;
+                    if (d < minD && d > 0.001) {
+                        p.x += (dx / d) * (minD - d);
+                        p.y += (dy / d) * (minD - d);
+                    }
+                }
+
+                for (const rk of this.rocks) {
+                    const dx = p.x - rk.x;
+                    const dy = p.y - rk.y;
+                    const d = Math.hypot(dx, dy);
+                    const minD = p.radius + rk.r * 0.85;
+                    if (d < minD && d > 0.001) {
+                        p.x += (dx / d) * (minD - d);
+                        p.y += (dy / d) * (minD - d);
+                    }
+                }
+
+                this.updateDoorsAndCollisions(p, true, dt);
+                let insideAny = false;
+                for (const cab of this.buildings) {
+                    cab.playerInside = (Math.abs(p.x - cab.x) < cab.w / 2 && Math.abs(p.y - cab.y) < cab.h / 2);
+                    if (cab.playerInside) insideAny = true;
+                }
+
+                if (!this.trappedState.active && p.z < 10) {
+                    for (const tr of this.traps) {
+                        if (!tr.triggered && Math.hypot(p.x - tr.x, p.y - tr.y) < 22) {
+                            tr.triggered = true;
+                            tr.resetTimer = 8;
+                            this.triggerTrapOrCroc('trap', null);
+                            break;
+                        }
+                    }
+                }
+
+                const moveMag = Math.hypot(p.vx, p.vy);
+                if (moveMag > 25 && p.z === 0) {
+                    p.walkCycle += moveMag * dt * 0.065;
+                    p.stepTimer -= dt * (sprinting ? 1.4 : 1.0);
+                    if (p.stepTimer <= 0) {
+                        this.audio.step(insideAny);
+                        p.stepTimer = 0.36;
+                    }
+                }
+
+                const lookAheadX = (this.mouse.screenX - this.canvas.width / 2) * 0.16;
+                const lookAheadY = (this.mouse.screenY - this.canvas.height / 2) * 0.16;
+                this.camera.x += (p.x + lookAheadX - this.camera.x) * Math.min(1, 9 * dt);
+                this.camera.y += (p.y + lookAheadY - this.camera.y) * Math.min(1, 9 * dt);
+
+                this.mouse.worldX = this.camera.x - this.canvas.width / 2 + this.mouse.screenX;
+                this.mouse.worldY = this.camera.y - this.canvas.height / 2 + this.mouse.screenY;
+                p.angle = Math.atan2(this.mouse.worldY - p.y, this.mouse.worldX - p.x);
+
+                if (p.swingTimer > 0) {
+                    p.swingTimer = Math.max(0, p.swingTimer - dt);
+                    if (p.swingTimer <= p.swingDuration * 0.5 && !p.swingHitDone) {
+                        p.swingHitDone = true;
+                        this.resolveMeleeHit();
+                    }
+                }
+
+                if (this.hookLine) {
+                    this.hookLine.x1 = p.x;
+                    this.hookLine.y1 = p.y;
+                    this.hookLine.life -= dt;
+                    if (this.hookLine.life <= 0) this.hookLine = null;
+                }
+
+                for (let i = this.stickyBombs.length - 1; i >= 0; i--) {
+                    const sb = this.stickyBombs[i];
+                    sb.blinkPhase += dt * 16;
+
+                    if (!sb.stuck) {
+                        const nextX = sb.x + sb.vx * dt;
+                        const nextY = sb.y + sb.vy * dt;
+                        sb.vx *= Math.pow(0.45, dt);
+                        sb.vy *= Math.pow(0.45, dt);
+
+                        if (this.segmentHitsWall(sb.x, sb.y, nextX, nextY).hit || Math.hypot(sb.vx, sb.vy) < 60) {
+                            sb.stuck = true;
+                            sb.vx = 0;
+                            sb.vy = 0;
+                            this.audio.stickyAttach();
+                        }
+
+                        for (const en of this.enemies) {
+                            if (Math.hypot(nextX - en.x, nextY - en.y) < en.radius + 12) {
+                                sb.stuck = true;
+                                sb.attachedEnemy = en;
+                                sb.vx = 0;
+                                sb.vy = 0;
+                                this.audio.stickyAttach();
+                                break;
+                            }
+                        }
+                        sb.x = nextX;
+                        sb.y = nextY;
+                    } else if (sb.attachedEnemy && this.enemies.includes(sb.attachedEnemy)) {
+                        sb.x = sb.attachedEnemy.x;
+                        sb.y = sb.attachedEnemy.y;
+                    }
+
+                    sb.fuse -= dt;
+                    if (sb.fuse <= 0) {
+                        this.detonateStickyBomb(sb);
+                        this.stickyBombs.splice(i, 1);
+                    }
+                }
+
+                for (let i = this.bullets.length - 1; i >= 0; i--) {
+                    const b = this.bullets[i];
+                    const nextX = b.x + b.vx * dt;
+                    const nextY = b.y + b.vy * dt;
+                    b.life -= dt;
+                    let dead = b.life <= 0;
+
+                    const wallHit = this.segmentHitsWall(b.x, b.y, nextX, nextY);
+                    if (!dead && wallHit.hit) {
+                        dead = true;
+                        this.spawnParticles(wallHit.x, wallHit.y, '#94a3b8', 5, 110);
+                    }
+
+                    if (!dead) {
+                        for (const tree of this.trees) {
+                            if (Math.hypot(nextX - tree.x, nextY - tree.y) < tree.trunkRadius) {
+                                dead = true;
+                                this.spawnParticles(nextX, nextY, '#fbbf24', 4, 100);
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!dead) {
+                        for (let j = this.enemies.length - 1; j >= 0; j--) {
+                            const en = this.enemies[j];
+                            if (Math.hypot(nextX - en.x, nextY - en.y) < en.radius + 8) {
+                                dead = true;
+                                this.hurtEnemy(j, b.damage, Math.atan2(b.vy, b.vx), b.weaponId || 'pistol', false);
+                                break;
+                            }
+                        }
+                    }
+
+                    b.x = nextX;
+                    b.y = nextY;
+                    if (dead) this.bullets.splice(i, 1);
+                }
+
+                for (let i = this.coinsDrops.length - 1; i >= 0; i--) {
+                    const c = this.coinsDrops[i];
+                    c.bob += dt * 4;
+                    if (Math.hypot(c.x - p.x, c.y - p.y) < 38) {
+                        p.coins += c.amount;
+                        this.audio.coin();
+                        this.showToast(`+${c.amount} монет`);
+                        this.coinsDrops.splice(i, 1);
+                    }
+                }
+
+                for (const tr of this.traps) {
+                    if (tr.triggered) {
+                        tr.resetTimer -= dt;
+                        if (tr.resetTimer <= 0) tr.triggered = false;
+                    }
+                }
+
+                for (const croc of this.crocodiles) {
+                    if (croc.attackCd > 0) croc.attackCd -= dt;
+                    croc.swimPhase += dt * 3.2;
+
+                    const lk = croc.lake;
+                    const pNormX = (p.x - lk.x) / lk.rx;
+                    const pNormY = (p.y - lk.y) / lk.ry;
+                    const playerInLake = (pNormX * pNormX + pNormY * pNormY) <= 1.02;
+
+                    const distToPlayer = Math.hypot(p.x - croc.x, p.y - croc.y);
+
+                    if (playerInLake && distToPlayer < 220 && !this.trappedState.active && p.z < 12) {
+                        const ang = Math.atan2(p.y - croc.y, p.x - croc.x);
+                        croc.angle = ang;
+                        const nextX = croc.x + Math.cos(ang) * 185 * dt;
+                        const nextY = croc.y + Math.sin(ang) * 185 * dt;
+                        const cNormX = (nextX - lk.x) / (lk.rx - 14);
+                        const cNormY = (nextY - lk.y) / (lk.ry - 14);
+                        if (cNormX * cNormX + cNormY * cNormY <= 1.0) {
+                            croc.x = nextX;
+                            croc.y = nextY;
+                        }
+
+                        if (distToPlayer < 36 && croc.attackCd <= 0) {
+                            croc.attackCd = 2.4;
+                            this.triggerTrapOrCroc('croc', croc);
+                        }
+                    } else {
+                        const tx = lk.x + Math.cos(croc.swimPhase * 0.5) * (lk.rx * 0.48);
+                        const ty = lk.y + Math.sin(croc.swimPhase * 0.7) * (lk.ry * 0.48);
+                        const ang = Math.atan2(ty - croc.y, tx - croc.x);
+                        croc.angle = ang;
+                        croc.x += Math.cos(ang) * 70 * dt;
+                        croc.y += Math.sin(ang) * 70 * dt;
+                    }
+                }
+
+                this.updateEnemiesAndHazards(dt, true);
+
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const pt = this.particles[i];
+                    pt.x += pt.vx * dt;
+                    pt.y += pt.vy * dt;
+                    pt.vx *= Math.pow(0.035, dt);
+                    pt.vy *= Math.pow(0.035, dt);
+                    pt.life -= dt;
+
+                    if (pt.type === 'blood' && pt.life <= 0) {
+                        this.stuckBlood.push({
+                            x: Math.round(pt.x / 4) * 4,
+                            y: Math.round(pt.y / 4) * 4,
+                            size: pt.size,
+                            color: pt.color
+                        });
+                        if (this.stuckBlood.length > 1400) this.stuckBlood.shift();
+                        this.particles.splice(i, 1);
+                        continue;
+                    }
+                    if (pt.life <= 0) this.particles.splice(i, 1);
+                }
+
+                for (let i = this.goreChunks.length - 1; i >= 0; i--) {
+                    const gc = this.goreChunks[i];
+                    const spd = Math.hypot(gc.vx, gc.vy);
+                    gc.x += gc.vx * dt;
+                    gc.y += gc.vy * dt;
+                    gc.vx *= Math.pow(0.025, dt);
+                    gc.vy *= Math.pow(0.025, dt);
+                    gc.rot += gc.vrot * dt;
+                    gc.vrot *= Math.pow(0.03, dt);
+                    gc.life -= dt;
+
+                    if (spd > 45) {
+                        gc.trailTimer -= dt;
+                        if (gc.trailTimer <= 0) {
+                            gc.trailTimer = 0.04;
+                            this.stuckBlood.push({
+                                x: Math.round(gc.x / 4) * 4,
+                                y: Math.round(gc.y / 4) * 4,
+                                size: 4 + Math.floor(Math.random() * 3),
+                                color: '#991b1b'
+                            });
+                        }
+                    }
+                    if (gc.life <= 0) this.goreChunks.splice(i, 1);
+                }
+
+                for (let i = this.slashEffects.length - 1; i >= 0; i--) {
+                    this.slashEffects[i].life -= dt;
+                    if (this.slashEffects[i].life <= 0) this.slashEffects.splice(i, 1);
+                }
+
+                this.checkInteractions();
+                this.updateHUD();
+            }
+
+            checkInteractions() {
+                const p = this.player;
+                let found = null;
+
+                for (const cab of this.buildings) {
+                    for (const ch of cab.chests) {
+                        if (!ch.opened && Math.hypot(p.x - ch.x, p.y - ch.y) < 58) {
+                            found = { type: 'chest', data: ch, label: 'Открыть сундук' };
+                            break;
+                        }
+                    }
+                    if (found) break;
+                }
+
+                if (!found) {
+                    for (const fc of this.fuelCans) {
+                        if (!fc.collected && Math.hypot(p.x - fc.x, p.y - fc.y) < 52) {
+                            found = { type: 'fuel', data: fc, label: 'Подобрать канистру с бензином' };
+                            break;
+                        }
+                    }
+                }
+
+                if (!found && !this.generatorRefueled && Math.hypot(p.x - this.generator.x, p.y - this.generator.y) < 75) {
+                    found = {
+                        type: 'generator',
+                        data: this.generator,
+                        label: this.fuelCollected >= this.fuelNeeded
+                            ? 'Запустить генератор ворот'
+                            : `Генератор (нужно бензина: ${this.fuelCollected}/${this.fuelNeeded})`
+                    };
+                }
+
+                if (!found) {
+                    for (const tr of this.traders) {
+                        if (Math.hypot(p.x - tr.x, p.y - tr.y) < 92) {
+                            found = { type: 'trader', data: tr, label: 'Болотный торговец' };
+                            break;
+                        }
+                    }
+                }
+
+                this.nearbyInteract = found;
+                const banner = document.getElementById('interactBanner');
+                if (found && !this.trappedState.active) {
+                    document.getElementById('interactLabel').textContent = found.label;
+                    banner.classList.remove('hidden');
+                } else {
+                    banner.classList.add('hidden');
+                }
+            }
+
+            updateHUD() {
+                const p = this.player;
+                document.getElementById('hpText').textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
+                document.getElementById('hpBar').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+
+                const stamPct = Math.round((p.stamina / p.maxStamina) * 100);
+                document.getElementById('staminaText').textContent = `${stamPct}%`;
+                document.getElementById('staminaBar').style.width = `${stamPct}%`;
+
+                document.getElementById('coinsText').textContent = p.coins;
+                document.getElementById('ammoText').textContent = p.ammo;
+                document.getElementById('killsText').textContent = p.kills;
+
+                document.getElementById('fuelText').textContent = `${this.fuelCollected} / ${this.fuelNeeded}`;
+                document.getElementById('fuelBar').style.width = `${(this.fuelCollected / this.fuelNeeded) * 100}%`;
+
+                const qTitle = document.getElementById('questTitle');
+                const qSub = document.getElementById('questSubtext');
+                if (this.generatorRefueled) {
+                    qTitle.textContent = 'ВОРОТА ОТКРЫВАЮТСЯ!';
+                    qSub.textContent = 'Проходите через железные ворота перед зданием лаборатории, чтобы завершить уровень 2';
+                } else if (this.fuelCollected >= this.fuelNeeded) {
+                    qTitle.textContent = 'ЗАПУСТИТЕ ГЕНЕРАТОР У ВОРОТ!';
+                    qSub.textContent = 'Подойдите к генератору перед воротами и нажмите [E] для заливки топлива';
+                } else {
+                    qTitle.textContent = `НАЙТИ КАНИСТРЫ: ${this.fuelCollected} / ${this.fuelNeeded}`;
+                    qSub.textContent = 'Ищите канистры и костюмы [C] в постройках лесопилки; берегитесь крокодилов и капканов';
+                }
+            }
+
+            finishGame(victory) {
+                this.state = 'ENDED';
+                this.mouse.down = false;
+                document.getElementById('hudOverlay').classList.add('hidden');
+
+                const badge = document.getElementById('endBadge');
+                const title = document.getElementById('endTitle');
+                const desc = document.getElementById('endDesc');
+
+                if (victory) {
+                    badge.textContent = 'УРОВЕНЬ 2 ПРОЙДЕН';
+                    badge.className = 'px-3.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500 text-emerald-300 font-pixel text-[10px] mb-3';
+                    title.textContent = 'ВОРОТА ОТКРЫТЫ!';
+                    desc.textContent = 'Вы заправили генератор и открыли железные ворота у здания лаборатории — уровень 2 пройден!';
+                } else {
+                    badge.textContent = 'ВЫ ПОГИБЛИ';
+                    badge.className = 'px-3.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500 text-rose-400 font-pixel text-[10px] mb-3';
+                    title.textContent = 'БОЛОТО ПОГЛОТИЛО ВАС';
+                    desc.textContent = 'Крокодилы, капканы или ядовитые твари взяли своё. Попробуйте снова!';
+                }
+
+                document.getElementById('statKills').textContent = this.player.kills;
+                document.getElementById('statCoins').textContent = this.player.coins;
+                document.getElementById('statTime').textContent = `${this.elapsedSec}с`;
+
+                const end = document.getElementById('endScreen');
+                end.classList.remove('hidden');
+                end.classList.add('flex');
+            }
+
+            /**
+             * ============================================================================
+             * 4. ОТРИСОВКА УРОВНЯ 2
+             * ============================================================================
+             */
+            render() {
+                const ctx = this.ctx;
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+
+                const shakeX = this.state === 'PLAYING' ? (Math.random() - 0.5) * this.camera.shake : 0;
+                const shakeY = this.state === 'PLAYING' ? (Math.random() - 0.5) * this.camera.shake : 0;
+                const camLeft = this.camera.x - w / 2 + shakeX;
+                const camTop = this.camera.y - h / 2 + shakeY;
+
+                ctx.fillStyle = '#091410';
+                ctx.fillRect(0, 0, w, h);
+
+                ctx.save();
+                ctx.translate(-camLeft, -camTop);
+
+                this.drawSwampGround(ctx, camLeft, camTop, w, h);
+                this.drawLakesAndCrocodiles(ctx);
+                this.drawTraps(ctx);
+                this.drawBloodAndDrops(ctx);
+                this.drawBuildingsBase(ctx);
+                this.drawBrokenCar(ctx);
+                this.drawFuelCans(ctx);
+                this.drawGeneratorAndGate(ctx);
+                this.drawTraders(ctx);
+                this.drawEnemies(ctx);
+                this.drawPlayer(ctx);
+                this.drawStickyBombsAndProjectiles(ctx);
+                this.drawRoofsAndTrees(ctx, camLeft, camTop, w, h);
+                this.drawRocks(ctx);
+                this.drawSmoke(ctx);
+                this.drawParticles(ctx);
+
+                ctx.restore();
+
+                this.drawLighting(ctx, camLeft, camTop, w, h);
+
+                if (this.camera.flashAlpha > 0) {
+                    ctx.fillStyle = `rgba(255, 250, 235, ${this.camera.flashAlpha})`;
+                    ctx.fillRect(0, 0, w, h);
+                }
+            }
+
+            drawSwampGround(ctx, camLeft, camTop, w, h) {
+                const tileSize = 120;
+                const startX = Math.floor(camLeft / tileSize) * tileSize;
+                const startY = Math.floor(camTop / tileSize) * tileSize;
+                for (let gx = startX; gx < camLeft + w + tileSize; gx += tileSize) {
+                    for (let gy = startY; gy < camTop + h + tileSize; gy += tileSize) {
+                        const hash = Math.abs(Math.sin(gx * 12.9898 + gy * 78.233));
+                        ctx.fillStyle = hash > 0.5 ? '#0d1d17' : '#091511';
+                        ctx.fillRect(gx, gy, tileSize, tileSize);
+                        ctx.fillStyle = '#153328';
+                        ctx.fillRect(gx + 26, gy + 44, 4, 9);
+                        ctx.fillRect(gx + 84, gy + 76, 4, 8);
+                    }
+                }
+
+                ctx.fillStyle = '#241d16';
+                ctx.fillRect(-52, this.gateY - 250, 104, Math.abs(this.gateY) + 520);
+            }
+
+            drawBrokenCar(ctx) {
+                const car = this.brokenCar;
+                ctx.save();
+                ctx.translate(car.x, car.y);
+                ctx.rotate(car.angle);
+
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+                ctx.beginPath();
+                ctx.roundRect(-car.w / 2 + 4, -car.h / 2 + 6, car.w, car.h, 10);
+                ctx.fill();
+
+                ctx.fillStyle = '#991b1b';
+                ctx.beginPath();
+                ctx.roundRect(-car.w / 2, -car.h / 2, car.w, car.h, 10);
+                ctx.fill();
+                ctx.strokeStyle = '#ef4444';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#7f1d1d';
+                ctx.beginPath();
+                ctx.roundRect(-18, -car.h / 2 + 5, 34, car.h - 10, 5);
+                ctx.fill();
+
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(-10, -car.h / 2 + 7, 6, car.h - 14);
+                ctx.fillRect(10, -car.h / 2 + 7, 6, car.h - 14);
+
+                ctx.fillStyle = '#18181b';
+                ctx.fillRect(-car.w / 2 + 8, -car.h / 2 - 3, 18, 4);
+                ctx.fillRect(-car.w / 2 + 8, car.h / 2 - 1, 18, 4);
+                ctx.fillRect(car.w / 2 - 26, -car.h / 2 - 3, 18, 4);
+                ctx.fillRect(car.w / 2 - 26, car.h / 2 - 1, 18, 4);
+
+                ctx.fillStyle = '#fca5a5';
+                ctx.fillRect(car.w / 2 - 4, -car.h / 2 + 6, 4, 7);
+                ctx.fillRect(car.w / 2 - 4, car.h / 2 - 13, 4, 7);
+
+                ctx.restore();
+            }
+
+            drawSmoke(ctx) {
+                for (const sm of this.smokeParticles) {
+                    ctx.save();
+                    ctx.globalAlpha = sm.alpha;
+                    ctx.fillStyle = '#9ca3af';
+                    ctx.beginPath();
+                    ctx.arc(sm.x, sm.y, sm.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            drawRocks(ctx) {
+                for (const rk of this.rocks) {
+                    ctx.save();
+                    ctx.translate(rk.x, rk.y);
+                    ctx.fillStyle = '#334155';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rk.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#64748b';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            drawLakesAndCrocodiles(ctx) {
+                const wave = Math.sin(performance.now() * 0.003) * 8;
+                for (const lk of this.lakes) {
+                    ctx.save();
+                    ctx.translate(lk.x, lk.y);
+
+                    ctx.fillStyle = '#1f291c';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, lk.rx + 14, lk.ry + 14, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#082926';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, lk.rx, lk.ry, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#14b8a6';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    ctx.strokeStyle = 'rgba(45, 212, 191, 0.25)';
+                    ctx.beginPath();
+                    ctx.ellipse(wave, 0, lk.rx * 0.55, lk.ry * 0.45, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.restore();
+                }
+
+                for (const croc of this.crocodiles) {
+                    ctx.save();
+                    ctx.translate(croc.x, croc.y);
+                    ctx.rotate(croc.angle);
+
+                    ctx.fillStyle = '#14532d';
+                    ctx.beginPath();
+                    ctx.ellipse(-6, 0, 26, 10, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#4ade80';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#166534';
+                    ctx.beginPath();
+                    ctx.moveTo(14, -7);
+                    ctx.lineTo(36, 0);
+                    ctx.lineTo(14, 7);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.arc(16, -4, 2.5, 0, Math.PI * 2);
+                    ctx.arc(16, 4, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            }
+
+            drawTraps(ctx) {
+                for (const tr of this.traps) {
+                    ctx.save();
+                    ctx.translate(tr.x, tr.y);
+
+                    ctx.strokeStyle = tr.triggered ? '#52525b' : '#cbd5e1';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.fillStyle = tr.triggered ? '#71717a' : '#f43f5e';
+                    for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+                        const tx = Math.cos(a) * 14;
+                        const ty = Math.sin(a) * 14;
+                        ctx.fillRect(tx - 2, ty - 2, 4, 4);
+                    }
+
+                    ctx.restore();
+                }
+            }
+
+            drawBloodAndDrops(ctx) {
+                for (const pool of this.bloodPools) {
+                    ctx.fillStyle = '#7f1d1d';
+                    ctx.beginPath();
+                    ctx.arc(pool.x, pool.y, pool.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#991b1b';
+                    for (const b of pool.blobs) {
+                        ctx.beginPath();
+                        ctx.arc(pool.x + b.ox, pool.y + b.oy, b.r, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+
+                for (const sb of this.stuckBlood) {
+                    ctx.fillStyle = sb.color;
+                    ctx.fillRect(sb.x, sb.y, sb.size, sb.size);
+                }
+
+                for (const gc of this.goreChunks) {
+                    ctx.save();
+                    ctx.translate(gc.x, gc.y);
+                    ctx.rotate(gc.rot);
+                    ctx.fillStyle = gc.color;
+                    ctx.fillRect(-gc.length / 2, -gc.width / 2, gc.length, gc.width);
+                    ctx.strokeStyle = '#18181b';
+                    ctx.lineWidth = 1.2;
+                    ctx.strokeRect(-gc.length / 2, -gc.width / 2, gc.length, gc.width);
+                    ctx.restore();
+                }
+
+                for (const c of this.coinsDrops) {
+                    const bobY = Math.sin(c.bob) * 3;
+                    ctx.save();
+                    ctx.translate(c.x, c.y + bobY);
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#a16207';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            drawBuildingsBase(ctx) {
+                for (const cab of this.buildings) {
+                    const x0 = cab.x - cab.w / 2;
+                    const y0 = cab.y - cab.h / 2;
+                    const wt = 14;
+                    const dh = 34;
+
+                    ctx.fillStyle = '#362214';
+                    ctx.fillRect(x0, y0, cab.w, cab.h);
+
+                    ctx.strokeStyle = '#22150c';
+                    ctx.lineWidth = 2;
+                    for (let py = y0 + 16; py < y0 + cab.h - 10; py += 16) {
+                        ctx.beginPath();
+                        ctx.moveTo(x0 + wt, py);
+                        ctx.lineTo(x0 + cab.w - wt, py);
+                        ctx.stroke();
+                    }
+
+                    ctx.fillStyle = '#57361c';
+                    for (const iw of cab.innerWalls) {
+                        ctx.fillRect(iw.x1, iw.y1, iw.x2 - iw.x1, iw.y2 - iw.y1);
+                        ctx.strokeStyle = '#22150c';
+                        ctx.strokeRect(iw.x1, iw.y1, iw.x2 - iw.x1, iw.y2 - iw.y1);
+                    }
+
+                    const doorX = cab.doorSide === 'left' ? x0 : x0 + cab.w;
+                    const matX = cab.doorSide === 'left' ? x0 - 28 : x0 + cab.w + 4;
+                    ctx.fillStyle = '#78350f';
+                    ctx.fillRect(matX, cab.y - 24, 24, 48);
+                    ctx.strokeStyle = '#34d399';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(matX, cab.y - 24, 24, 48);
+
+                    ctx.fillStyle = '#34d399';
+                    ctx.font = 'bold 11px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('ВХОД', matX + 12, cab.y - 32);
+
+                    for (const ch of cab.chests) {
+                        ctx.save();
+                        ctx.translate(ch.x, ch.y);
+                        if (!ch.opened) {
+                            const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 44);
+                            g.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+                            g.addColorStop(1, 'rgba(250, 204, 21, 0)');
+                            ctx.fillStyle = g;
+                            ctx.beginPath();
+                            ctx.arc(0, 0, 44, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                        ctx.fillRect(-27, -17, 54, 38);
+
+                        ctx.fillStyle = ch.opened ? '#3f3f46' : '#92400e';
+                        ctx.beginPath();
+                        ctx.roundRect(-25, -18, 50, 36, 5);
+                        ctx.fill();
+
+                        ctx.strokeStyle = ch.opened ? '#27272a' : '#451a03';
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.moveTo(-25, -6);
+                        ctx.lineTo(25, -6);
+                        ctx.moveTo(-25, 6);
+                        ctx.lineTo(25, 6);
+                        ctx.stroke();
+
+                        ctx.fillStyle = ch.opened ? '#52525b' : '#cbd5e1';
+                        ctx.fillRect(-25, -18, 6, 36);
+                        ctx.fillRect(19, -18, 6, 36);
+                        ctx.strokeStyle = '#18181b';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(-25, -18, 50, 36);
+
+                        if (!ch.opened) {
+                            ctx.fillStyle = '#facc15';
+                            ctx.beginPath();
+                            ctx.roundRect(-7, -7, 14, 14, 3);
+                            ctx.fill();
+                            ctx.strokeStyle = '#78350f';
+                            ctx.lineWidth = 1.5;
+                            ctx.stroke();
+
+                            ctx.fillStyle = '#18181b';
+                            ctx.beginPath();
+                            ctx.arc(0, -1, 2.2, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillRect(-1, -1, 2, 4);
+                        }
+                        ctx.restore();
+                    }
+
+                    ctx.fillStyle = '#57361c';
+                    ctx.fillRect(x0, y0, cab.w, wt);
+                    ctx.fillRect(x0, y0 + cab.h - wt, cab.w, wt);
+                    if (cab.doorSide === 'left') {
+                        ctx.fillRect(x0 + cab.w - wt, y0, wt, cab.h);
+                        ctx.fillRect(x0, y0, wt, cab.h / 2 - dh);
+                        ctx.fillRect(x0, cab.y + dh, wt, cab.h / 2 - dh);
+                    } else {
+                        ctx.fillRect(x0, y0, wt, cab.h);
+                        ctx.fillRect(x0 + cab.w - wt, y0, wt, cab.h / 2 - dh);
+                        ctx.fillRect(x0 + cab.w - wt, cab.y + dh, wt, cab.h / 2 - dh);
+                    }
+
+                    ctx.save();
+                    ctx.translate(cab.hingeX, cab.hingeY);
+                    ctx.rotate(Math.PI / 2 + cab.doorAngle);
+                    ctx.fillStyle = '#7c4722';
+                    ctx.fillRect(-5, 0, 10, cab.doorLength);
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-5, 0, 10, cab.doorLength);
+                    ctx.restore();
+                }
+            }
+
+            drawFuelCans(ctx) {
+                for (const fc of this.fuelCans) {
+                    if (fc.collected) continue;
+                    ctx.save();
+                    ctx.translate(fc.x, fc.y);
+
+                    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 36);
+                    glow.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
+                    glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 36, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#eab308';
+                    ctx.beginPath();
+                    ctx.roundRect(-11, -14, 22, 28, 4);
+                    ctx.fill();
+                    ctx.strokeStyle = '#18181b';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-11, -14, 22, 28);
+
+                    ctx.fillStyle = '#18181b';
+                    ctx.font = 'bold 9px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('GAS', 0, 3);
+                    ctx.restore();
+                }
+            }
+
+            drawGeneratorAndGate(ctx) {
+                const g = this.generator;
+                ctx.save();
+                ctx.translate(g.x, g.y);
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                ctx.roundRect(-24, -20, 48, 40, 6);
+                ctx.fill();
+                ctx.strokeStyle = this.generatorRefueled ? '#34d399' : '#f59e0b';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                ctx.fillStyle = this.generatorRefueled ? '#34d399' : '#fbbf24';
+                ctx.font = 'bold 10px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('ГЕНЕРАТОР', 0, -28);
+                ctx.restore();
+
+                const gap = this.gateOpenProgress * 120;
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(-this.worldWidth / 2, this.gateY - 22, this.worldWidth / 2 - 60 - gap, 24);
+                ctx.fillRect(60 + gap, this.gateY - 22, this.worldWidth / 2 - 60 - gap, 24);
+
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(-60 - gap, this.gateY - 20, 60, 20);
+                ctx.fillRect(gap, this.gateY - 20, 60, 20);
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(-60 - gap, this.gateY - 20, 60, 20);
+                ctx.strokeRect(gap, this.gateY - 20, 60, 20);
+
+                const labX = -180;
+                const labY = this.gateY - 245;
+                const labW = 360;
+                const labH = 185;
+
+                ctx.save();
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(labX, labY, labW, labH);
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(labX, labY, labW, labH);
+
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(labX + 18, labY + 18, labW - 36, labH - 36);
+
+                ctx.fillStyle = '#090d16';
+                ctx.fillRect(labX + 65, labY + 8, labW - 130, 28);
+                ctx.strokeStyle = '#22d3ee';
+                ctx.lineWidth = 1.5;
+                ctx.strokeRect(labX + 65, labY + 8, labW - 130, 28);
+                ctx.fillStyle = '#67e8f9';
+                ctx.font = 'bold 12px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('ЛАБОРАТОРИЯ «ОМЕГА»', 0, labY + 26);
+
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(-46, labY + labH - 18, 92, 18);
+                ctx.strokeStyle = '#94a3b8';
+                ctx.strokeRect(-46, labY + labH - 18, 92, 18);
+
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(labX + 26, labY + 62, 18, 12);
+                ctx.fillRect(labX + labW - 44, labY + 62, 18, 12);
+                ctx.restore();
+            }
+
+            drawTraders(ctx) {
+                const now = performance.now() * 0.008;
+                for (const tr of this.traders) {
+                    ctx.save();
+                    ctx.translate(tr.x, tr.y);
+
+                    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                    ctx.fillRect(-48, -62, 76, 124);
+
+                    for (let sy = -64; sy < 64; sy += 16) {
+                        ctx.fillStyle = (Math.abs(sy) / 16) % 2 === 0 ? '#b45309' : '#78350f';
+                        ctx.fillRect(-52, sy, 74, 16);
+                    }
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-52, -64, 74, 128);
+
+                    ctx.fillStyle = '#92400e';
+                    ctx.fillRect(-44, -46, 22, 22);
+                    ctx.fillRect(-44, 24, 22, 22);
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(-44, -46, 22, 22);
+                    ctx.strokeRect(-44, 24, 22, 22);
+
+                    ctx.fillStyle = '#18181b';
+                    ctx.beginPath();
+                    ctx.arc(6, 0, 18, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.arc(6, 0, 10, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#09090b';
+                    ctx.fillRect(-56, -86, 118, 20);
+                    ctx.strokeStyle = '#facc15';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(-56, -86, 118, 20);
+                    ctx.fillStyle = '#facc15';
+                    ctx.font = 'bold 11px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('🪙 ТОРГОВЕЦ [E]', 3, -72);
+
+                    const fireX = -75;
+                    const fireY = 48;
+                    const flicker = 18 + Math.sin(now + tr.id) * 4;
+                    const glow = ctx.createRadialGradient(fireX, fireY, 4, fireX, fireY, 140);
+                    glow.addColorStop(0, 'rgba(249, 115, 22, 0.58)');
+                    glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(fireX, fireY, 140, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#f97316';
+                    ctx.beginPath();
+                    ctx.arc(fireX, fireY, flicker * 0.55, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(fireX, fireY, flicker * 0.28, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            }
+
+            drawEnemies(ctx) {
+                const t = performance.now() * 0.01;
+                for (const en of this.enemies) {
+                    ctx.save();
+                    ctx.translate(en.x, en.y);
+                    ctx.rotate(en.angle);
+
+                    if (en.kind === 'spider') {
+                        ctx.strokeStyle = '#27272a';
+                        ctx.lineWidth = 3.5;
+                        for (let l = -1.5; l <= 1.5; l += 1) {
+                            const sway = Math.sin(en.runCycle + l) * 5;
+                            ctx.beginPath();
+                            ctx.moveTo(0, l * 5);
+                            ctx.lineTo(14 + sway, l * 18);
+                            ctx.lineTo(24, l * 24);
+                            ctx.stroke();
+                        }
+                        ctx.fillStyle = '#18181b';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.strokeStyle = '#84cc16';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#a3e635';
+                        ctx.beginPath();
+                        ctx.arc(10, -4, 2.5, 0, Math.PI * 2);
+                        ctx.arc(10, 4, 2.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.strokeStyle = '#15803d';
+                        ctx.lineWidth = 8;
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(14, 0);
+                        ctx.quadraticCurveTo(0, Math.sin(t * 1.6) * 10, -18, Math.cos(t * 1.6) * 8);
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#22c55e';
+                        ctx.beginPath();
+                        ctx.arc(14, 0, 7, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#fef08a';
+                        ctx.beginPath();
+                        ctx.arc(17, -2.5, 1.8, 0, Math.PI * 2);
+                        ctx.arc(17, 2.5, 1.8, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+
+                    if (en.hp < en.maxHp) {
+                        const bw = 34;
+                        const bh = 5;
+                        const pct = Math.max(0, en.hp / en.maxHp);
+                        ctx.fillStyle = 'rgba(9, 9, 11, 0.85)';
+                        ctx.fillRect(en.x - bw / 2, en.y - en.radius - 14, bw, bh);
+                        ctx.fillStyle = '#ef4444';
+                        ctx.fillRect(en.x - bw / 2, en.y - en.radius - 14, bw * pct, bh);
+                    }
+                }
+            }
+
+            drawPlayer(ctx) {
+                const p = this.player;
+                const item = this.inventory[this.activeSlot];
+                const suit = SUITS[this.activeSuitId];
+                const jumpScale = 1 + p.z / 180;
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.scale(jumpScale, jumpScale);
+                ctx.rotate(p.angle);
+
+                const stride = Math.sin(p.walkCycle) * 9;
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.roundRect(-6 + stride, -12, 13, 7, 3);
+                ctx.roundRect(-6 - stride, 5, 13, 7, 3);
+                ctx.fill();
+
+                let swingOffsetAngle = 0;
+                if (p.swingTimer > 0) {
+                    const progress = 1 - p.swingTimer / p.swingDuration;
+                    swingOffsetAngle = Math.sin(progress * Math.PI) * 1.15 - 0.35;
+                }
+
+                ctx.save();
+                ctx.translate(4, -14);
+                ctx.fillStyle = suit.jacketColor;
+                ctx.beginPath();
+                ctx.roundRect(0, -4, 22, 8, 4);
+                ctx.fill();
+                ctx.fillStyle = '#27272a';
+                ctx.fillRect(20, -3.5, 13, 7);
+                ctx.fillStyle = p.flashlightOn ? '#fef08a' : '#52525b';
+                ctx.fillRect(32, -4, 3, 8);
+                ctx.restore();
+
+                ctx.save();
+                ctx.translate(4 - p.recoil * 0.5, 13);
+                ctx.rotate(-0.14 + swingOffsetAngle);
+                ctx.fillStyle = suit.jacketColor;
+                ctx.beginPath();
+                ctx.roundRect(0, -4, 24, 8, 4);
+                ctx.fill();
+                ctx.fillStyle = '#f1c27d';
+                ctx.beginPath();
+                ctx.arc(25, 0, 4.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (item) {
+                    ctx.save();
+                    ctx.translate(26, 0);
+                    if (item.id === 'knife') {
+                        ctx.fillStyle = '#e4e4e7';
+                        ctx.fillRect(2, -2, 18, 4);
+                    } else if (item.id === 'katana') {
+                        ctx.fillStyle = '#f8fafc';
+                        ctx.fillRect(4, -2, 42, 4);
+                    } else if (item.id === 'hook') {
+                        ctx.strokeStyle = '#cbd5e1';
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.arc(10, 0, 7, -1.5, 1.5);
+                        ctx.stroke();
+                    } else if (item.id === 'sticky_bomb') {
+                        ctx.fillStyle = '#f43f5e';
+                        ctx.beginPath();
+                        ctx.arc(6, 0, 7, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (item.kind === 'gun') {
+                        ctx.fillStyle = '#27272a';
+                        ctx.fillRect(0, -3, item.id === 'shotgun' ? 28 : 18, 6);
+                    }
+                    if (p.muzzleFlash > 0 && item.kind === 'gun') {
+                        ctx.fillStyle = '#fef08a';
+                        ctx.beginPath();
+                        ctx.arc(32, 0, item.id === 'shotgun' ? 16 : 9, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+                ctx.restore();
+
+                ctx.fillStyle = suit.jacketColor;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 13, 18, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = suit.trimColor;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#f1c27d';
+                ctx.beginPath();
+                ctx.arc(3, 0, 9.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            drawStickyBombsAndProjectiles(ctx) {
+                for (const sl of this.slashEffects) {
+                    const alpha = sl.life / sl.maxLife;
+                    ctx.save();
+                    ctx.translate(sl.x, sl.y);
+                    ctx.strokeStyle = sl.color;
+                    ctx.globalAlpha = alpha * 0.85;
+                    ctx.lineWidth = 10 * alpha;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, sl.range * 0.85, sl.angle - sl.arc * 0.55, sl.angle + sl.arc * 0.55);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                for (const b of this.bullets) {
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.lineWidth = b.isShotgun ? 2.5 : 3.5;
+                    ctx.beginPath();
+                    ctx.moveTo(b.x, b.y);
+                    ctx.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025);
+                    ctx.stroke();
+                }
+
+                for (const pr of this.enemyProjectiles) {
+                    ctx.fillStyle = '#a3e635';
+                    ctx.beginPath();
+                    ctx.arc(pr.x, pr.y, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                for (const sb of this.stickyBombs) {
+                    const blink = Math.sin(sb.blinkPhase) > 0;
+                    ctx.save();
+                    ctx.translate(sb.x, sb.y);
+                    ctx.fillStyle = '#27272a';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = blink ? '#ff003c' : '#f97316';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                if (this.hookLine) {
+                    ctx.strokeStyle = '#cbd5e1';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.moveTo(this.hookLine.x1, this.hookLine.y1);
+                    ctx.lineTo(this.hookLine.x2, this.hookLine.y2);
+                    ctx.stroke();
+                }
+            }
+
+            drawRoofsAndTrees(ctx, camLeft, camTop, w, h) {
+                const p = this.player;
+                for (const cab of this.buildings) {
+                    if (cab.playerInside) continue;
+                    const x0 = cab.x - cab.w / 2 - 8;
+                    const y0 = cab.y - cab.h / 2 - 8;
+                    ctx.fillStyle = '#251a12';
+                    ctx.fillRect(x0, y0, cab.w + 16, cab.h + 16);
+                    ctx.strokeStyle = '#18110c';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(x0, y0, cab.w + 16, cab.h + 16);
+                }
+
+                for (const tree of this.trees) {
+                    if (tree.x < camLeft - 120 || tree.x > camLeft + w + 120 || tree.y < camTop - 120 || tree.y > camTop + h + 120) continue;
+                    ctx.save();
+                    ctx.translate(tree.x, tree.y);
+                    const dist = Math.hypot(p.x - tree.x, p.y - tree.y);
+                    ctx.globalAlpha = dist < tree.crownRadius + 24 ? 0.32 : 0.96;
+
+                    ctx.fillStyle = '#3b2313';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, tree.trunkRadius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#0e2b20';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, tree.crownRadius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#153f2e';
+                    ctx.beginPath();
+                    ctx.arc(-4, -4, tree.crownRadius * 0.65, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            drawParticles(ctx) {
+                for (const pt of this.particles) {
+                    ctx.fillStyle = pt.color;
+                    ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+                }
+            }
+
+            drawLighting(ctx, camLeft, camTop, w, h) {
+                const p = this.player;
+                const px = p.x - camLeft;
+                const py = p.y - camTop;
+
+                if (!this.lightCanvas || this.lightCanvas.width !== w || this.lightCanvas.height !== h) {
+                    this.lightCanvas = document.createElement('canvas');
+                    this.lightCanvas.width = w;
+                    this.lightCanvas.height = h;
+                    this.lightCtx = this.lightCanvas.getContext('2d');
+                }
+
+                const lctx = this.lightCtx;
+                lctx.globalCompositeOperation = 'source-over';
+                lctx.fillStyle = 'rgba(4, 10, 8, 0.56)';
+                lctx.fillRect(0, 0, w, h);
+
+                lctx.globalCompositeOperation = 'destination-out';
+                const aura = lctx.createRadialGradient(px, py, 30, px, py, 290);
+                aura.addColorStop(0, 'rgba(0,0,0,0.95)');
+                aura.addColorStop(0.65, 'rgba(0,0,0,0.65)');
+                aura.addColorStop(1, 'rgba(0,0,0,0)');
+                lctx.fillStyle = aura;
+                lctx.beginPath();
+                lctx.arc(px, py, 290, 0, Math.PI * 2);
+                lctx.fill();
+
+                if (p.flashlightOn) {
+                    const beamRange = 580;
+                    const beamGrad = lctx.createRadialGradient(px, py, 15, px, py, beamRange);
+                    beamGrad.addColorStop(0, 'rgba(0,0,0,1)');
+                    beamGrad.addColorStop(0.75, 'rgba(0,0,0,0.9)');
+                    beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
+                    lctx.fillStyle = beamGrad;
+                    lctx.beginPath();
+                    lctx.moveTo(px, py);
+                    lctx.arc(px, py, beamRange, p.angle - 0.58, p.angle + 0.58);
+                    lctx.closePath();
+                    lctx.fill();
+                }
+
+                for (const tr of this.traders) {
+                    const tx = tr.x - 75 - camLeft;
+                    const ty = tr.y + 48 - camTop;
+                    const fg = lctx.createRadialGradient(tx, ty, 10, tx, ty, 180);
+                    fg.addColorStop(0, 'rgba(0,0,0,0.9)');
+                    fg.addColorStop(1, 'rgba(0,0,0,0)');
+                    lctx.fillStyle = fg;
+                    lctx.beginPath();
+                    lctx.arc(tx, ty, 180, 0, Math.PI * 2);
+                    lctx.fill();
+                }
+
+                const gx = this.generator.x - camLeft;
+                const gy = this.generator.y - camTop;
+                const gg = lctx.createRadialGradient(gx, gy, 10, gx, gy, 160);
+                gg.addColorStop(0, 'rgba(0,0,0,0.85)');
+                gg.addColorStop(1, 'rgba(0,0,0,0)');
+                lctx.fillStyle = gg;
+                lctx.beginPath();
+                lctx.arc(gx, gy, 160, 0, Math.PI * 2);
+                lctx.fill();
+
+                ctx.drawImage(this.lightCanvas, 0, 0);
+            }
+
+            loop(now) {
+                const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+                this.lastFrame = now;
+                this.update(dt);
+                this.render();
+                requestAnimationFrame((t) => this.loop(t));
+            }
+        }
+
+        window.onload = function () {
+            window.game2 = new Level2Game();
+            window.game2.renderHotbar();
+            window.game2.updateHUD();
+            window.game2.resizeCanvas();
+            window.game2.bindEvents();
+            requestAnimationFrame((t) => window.game2.loop(t));
+        };
+    </script>
+</body>
+</html>
