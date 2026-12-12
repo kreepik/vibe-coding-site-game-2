@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>DARK WOODS: ESCAPE</title>
+    <title>DARK WOODS: ESCAPE — Уровень 1</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Шрифты в стиле ретро-аркады и неонового экшена -->
@@ -72,6 +72,15 @@
         .retro-btn:hover { filter: brightness(1.12); }
         .retro-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #4c0519; }
 
+        .next-level-btn {
+            background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+            border: 2px solid #6ee7b7;
+            box-shadow: 0 4px 0 #022c22, 0 0 22px rgba(16, 185, 129, 0.5);
+            transition: transform 0.08s, filter 0.1s;
+        }
+        .next-level-btn:hover { filter: brightness(1.12); }
+        .next-level-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #022c22; }
+
         /* Анимация пульсации маркера входа в дом и торговца */
         @keyframes pulseBadge {
             0%, 100% { transform: translateY(0px) scale(1); }
@@ -84,7 +93,7 @@
         /* Лёгкий сканлайн-эффект поверх экрана */
         .scanlines {
             background: linear-gradient(
-                rgba(18, 16, 16, 0) 50%, 
+                rgba(18, 16, 16, 0) 50%,
                 rgba(0, 0, 0, 0.22) 50%
             );
             background-size: 100% 4px;
@@ -104,14 +113,14 @@
 
         <!-- ==================== ИГРОВОЙ HUD ==================== -->
         <div id="hudOverlay" class="absolute inset-0 pointer-events-none p-3 sm:p-5 flex flex-col justify-between z-20 hidden">
-            
+
             <!-- Верхняя панель HUD -->
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <!-- Левый верхний блок: Прогресс до моста и задача -->
                 <div class="bg-zinc-950/90 border border-rose-500/50 px-4 py-3 rounded-xl shadow-lg">
                     <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-rose-400">
                         <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-                        <span id="questTitle">ЦЕЛЬ: ДОБРАТЬСЯ ДО МОСТА</span>
+                        <span id="questTitle">УРОВЕНЬ 1: ДОБРАТЬСЯ ДО МОСТА</span>
                     </div>
                     <div class="mt-2 flex items-center gap-3">
                         <div class="w-44 sm:w-56 h-3 bg-zinc-900 border border-zinc-700 rounded-full overflow-hidden">
@@ -221,7 +230,7 @@
             <div class="max-w-2xl w-full bg-zinc-900/95 hotline-border rounded-2xl p-6 sm:p-8 shadow-2xl">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-4 mb-5">
                     <div>
-                        <div class="text-[10px] font-pixel text-cyan-400 tracking-widest uppercase mb-1">TOP-DOWN NEON SURVIVAL</div>
+                        <div class="text-[10px] font-pixel text-cyan-400 tracking-widest uppercase mb-1">TOP-DOWN NEON SURVIVAL • УРОВЕНЬ 1</div>
                         <h1 class="font-glitch text-3xl sm:text-4xl text-white hotline-text-glow tracking-wide">
                             DARK WOODS: ESCAPE
                         </h1>
@@ -231,9 +240,6 @@
                     </span>
                 </div>
 
-                <!-- ===================================================================== -->
-                <!-- ЗДЕСЬ ТЫ МОЖЕШЬ НАПИСАТЬ СВОЮ ПРЕДЫСТОРИЮ ПЕРСОНАЖА -->
-                <!-- ===================================================================== -->
                 <div class="bg-zinc-950/90 border border-zinc-800 rounded-xl p-4 sm:p-5 mb-6">
                     <div class="flex items-center gap-2 text-xs font-bold text-rose-400 uppercase tracking-wider mb-2">
                         <span>📼</span>
@@ -243,9 +249,7 @@
                         Поздний звонок на автоответчик. Координаты в глухом лесу на севере и короткая фраза: «Если хочешь выбраться живым — доберись до старого моста до рассвета». Машина заглохла в чаще, в руке только старый нож и мощный фонарь. Из темноты между соснами уже сверкают голодные глаза волков и жутких лесных тварей...
                     </p>
                 </div>
-                <!-- ===================================================================== -->
 
-                <!-- Памятка по управлению -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6 text-xs">
                     <div class="bg-zinc-950/80 border border-zinc-800 p-2.5 rounded-lg">
                         <div class="text-cyan-400 font-bold mb-0.5">WASD + SHIFT</div>
@@ -370,9 +374,14 @@
                 </div>
             </div>
 
-            <button id="restartBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">
-                ИГРАТЬ СНОВА
-            </button>
+            <div class="flex flex-col sm:flex-row items-center gap-3.5">
+                <button id="nextLevelBtn" class="next-level-btn hidden px-7 py-4 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">
+                    СЛЕДУЮЩИЙ УРОВЕНЬ →
+                </button>
+                <button id="restartBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">
+                    ИГРАТЬ СНОВА
+                </button>
+            </div>
         </div>
     </div>
 
@@ -665,7 +674,7 @@
 
         /**
          * ============================================================================
-         * 3. ГЛАВНЫЙ ДВИЖОК 2D ИГРЫ DARK WOODS: ESCAPE
+         * 3. ГЛАВНЫЙ ДВИЖОК 2D ИГРЫ DARK WOODS: ESCAPE (УРОВЕНЬ 1)
          * ============================================================================
          */
         class DarkWoodsGame {
@@ -1141,6 +1150,15 @@
                     document.getElementById('traderModal').classList.add('hidden');
                     document.getElementById('traderModal').classList.remove('flex');
                     this.state = 'PLAYING';
+                });
+
+                // Вариант Б: переход на level2.html без переноса лута из Уровня 1
+                document.getElementById('nextLevelBtn').addEventListener('click', () => {
+                    try {
+                        localStorage.removeItem('darkwoods_level1_loot');
+                        localStorage.removeItem('darkwoods_save_state');
+                    } catch (e) {}
+                    window.location.href = 'level2.html';
                 });
 
                 document.getElementById('restartBtn').addEventListener('click', () => {
@@ -2034,7 +2052,7 @@
                             ball.vy = -ball.vy * 0.7;
                             ball.bounces--;
                             this.audio.ballHit();
-                            this.hurtEnemy(j, ITEMS.ball.damage, ang, false);
+                            this.hurtEnemy(j, ITEMS.ball.damage, ang, 'ball', false);
                             break;
                         }
                     }
@@ -2044,7 +2062,6 @@
                     }
                 }
 
-                // Ограничиваем размеры массивов следов, чтобы не падал FPS в долгих забегах
                 if (this.stuckBlood.length > 900) {
                     this.stuckBlood.splice(0, this.stuckBlood.length - 900);
                 }
@@ -2215,7 +2232,7 @@
                     found = { type: 'axe', data: this.axeItem, label: 'Подобрать лесорубный топор' };
                 }
                 if (!found && this.bridgeRepaired && Math.hypot(p.x - this.escapeCar.x, p.y - this.escapeCar.y) < 110) {
-                    found = { type: 'car', data: this.escapeCar, label: 'Сесть в машину и уехать!' };
+                    found = { type: 'car', data: this.escapeCar, label: 'Сесть в машину и перейти на Уровень 2!' };
                 }
 
                 this.nearbyInteract = found;
@@ -2267,17 +2284,20 @@
                 const badge = document.getElementById('endBadge');
                 const title = document.getElementById('endTitle');
                 const desc = document.getElementById('endDesc');
+                const nextLevelBtn = document.getElementById('nextLevelBtn');
 
                 if (victory) {
-                    badge.textContent = 'ПОБЕГ ЗАВЕРШЁН';
+                    badge.textContent = 'УРОВЕНЬ 1 ПРОЙДЕН';
                     badge.className = 'px-3.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500 text-emerald-300 font-pixel text-[10px] mb-3';
                     title.textContent = 'ВЫ ВЫРВАЛИСЬ ИЗ ЛЕСА!';
-                    desc.textContent = 'Мост восстановлен, фары разрезают темноту. Вы спаслись из кошмара ночного леса!';
+                    desc.textContent = 'Мост восстановлен, но впереди ждёт заброшенная лесопилка и чёрные топи. На втором уровне вы начнёте с чистым стартовым снаряжением.';
+                    nextLevelBtn.classList.remove('hidden');
                 } else {
                     badge.textContent = 'ВЫ ПОГИБЛИ';
                     badge.className = 'px-3.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500 text-rose-400 font-pixel text-[10px] mb-3';
                     title.textContent = 'ЛЕС ЗАБРАЛ ВАС';
                     desc.textContent = 'Хищники оказались быстрее. Попробуйте снова и берегите патроны для двустволки!';
+                    nextLevelBtn.classList.add('hidden');
                 }
 
                 document.getElementById('statKills').textContent = this.player.kills;
@@ -2609,7 +2629,6 @@
                         ctx.strokeRect(iw.x1, iw.y1, iw.x2 - iw.x1, iw.y2 - iw.y1);
                     }
 
-                    // Детальный деревянный пол: половицы, шляпки гвоздей и трещины
                     ctx.strokeStyle = '#26160c';
                     ctx.lineWidth = 1.5;
                     for (let py = y0 + 18; py < y0 + cab.h - 12; py += 18) {
@@ -2624,7 +2643,6 @@
                         }
                     }
 
-                    // Полочка у стены с бутылками и запиской
                     ctx.fillStyle = '#4a2b16';
                     ctx.fillRect(cab.x - 36, y0 + wt + 2, 72, 12);
                     ctx.fillStyle = '#10b981';
@@ -2646,8 +2664,6 @@
                     ctx.font = 'bold 12px Inter, sans-serif';
                     ctx.textAlign = 'center';
                     ctx.fillText('ВХОД', matX + 12, cab.y - 34);
-
-                    // Убран багованный ковёр, лежавший поверх всего
 
                     ctx.fillStyle = '#1e293b';
                     ctx.fillRect(x0 + 18, y0 + 18, 52, 82);
@@ -2874,14 +2890,12 @@
                     const legSwing = Math.sin(en.runCycle) * 7;
 
                     if (en.isMonster) {
-                        // ПЕРЕРАБОТАННЫЙ ЖУТКИЙ МОНСТР «ОХОТНИК БЕЗДНЫ»: асимметричные кости, жвалы, пульсирующее ядро и хвост-жало
                         ctx.fillStyle = 'rgba(0,0,0,0.62)';
                         ctx.beginPath();
                         ctx.arc(-4, 6, 31, 0, Math.PI * 2);
                         ctx.fill();
 
                         const whipWave = Math.sin(t * 1.4 + en.runCycle) * 8;
-                        // Сегментированный хвост с ядовитым жалом
                         ctx.strokeStyle = '#9f1239';
                         ctx.lineWidth = 5;
                         ctx.lineCap = 'round';
@@ -2897,7 +2911,6 @@
                         ctx.closePath();
                         ctx.fill();
 
-                        // Асимметричные хитиновые клешни-когти с разной длиной шага
                         ctx.fillStyle = '#18181b';
                         ctx.strokeStyle = '#f43f5e';
                         ctx.lineWidth = 1.6;
@@ -2911,7 +2924,6 @@
                         ctx.fill();
                         ctx.stroke();
 
-                        // Острые серповидные когти на концах лап
                         ctx.fillStyle = '#ffe4e6';
                         ctx.beginPath();
                         ctx.moveTo(25 + legSwing * 1.15, -26);
@@ -2927,7 +2939,6 @@
                         ctx.closePath();
                         ctx.fill();
 
-                        // Бронированный хитиновый панцирь монстра
                         ctx.fillStyle = '#1f0b12';
                         ctx.beginPath();
                         ctx.ellipse(-1, 0, 24, 19, 0, 0, Math.PI * 2);
@@ -2936,21 +2947,18 @@
                         ctx.lineWidth = 2.4;
                         ctx.stroke();
 
-                        // Пульсирующее багровое ядро на спине
                         const corePulse = 5 + Math.sin(t * 3.2) * 1.8;
                         ctx.fillStyle = '#ff003c';
                         ctx.beginPath();
                         ctx.arc(-5, 0, corePulse, 0, Math.PI * 2);
                         ctx.fill();
 
-                        // Боковые костяные наросты
                         ctx.fillStyle = '#e2e8f0';
                         ctx.beginPath();
                         ctx.moveTo(-6, -15); ctx.lineTo(1, -25); ctx.lineTo(4, -15);
                         ctx.moveTo(-6, 15);  ctx.lineTo(1, 25);  ctx.lineTo(4, 15);
                         ctx.fill();
 
-                        // Раскрывающиеся жвалы и ряд острых зубов
                         const jawSpread = 0.72 + Math.abs(Math.sin(t * 2.5)) * 0.25;
                         ctx.fillStyle = '#4c0519';
                         ctx.beginPath();
@@ -2962,7 +2970,6 @@
                             ctx.fillRect(21, f - 1.1, 4.5, 2.2);
                         }
 
-                        // Три светящихся глаза: два красных по бокам и один яркий жёлтый по центру
                         const eyeR = 2.5 + Math.sin(t * 2.4) * 0.7;
                         ctx.fillStyle = '#ff003c';
                         ctx.beginPath();
