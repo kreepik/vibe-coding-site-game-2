@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DARK WOODS: ESCAPE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Игровое поле -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="corner tl">
+      <div class="chapter"><span>ГЛАВА</span><i id="chapterNum">01</i></div>
+      <div class="chapter"><i id="chapterTitle">ЗАГРУЗКА...</i></div>
+      <div class="objective" id="objective">...</div>
+    </div>
+    
+    <div class="corner tr">
+      <div class="stat"><b id="aliveText">0 / 0</b><span>ВРАГИ</span></div>
+      <div class="stat"><b id="ammoText">0</b><span>ПАТРОНЫ</span></div>
+      <button class="mini" id="soundBtn">ЗВУК: ВКЛ</button>
+      <button class="mini" id="resetBtn">СБРОС</button>
+    </div>
+    
+    <div class="corner bl">
+      <div class="hpwrap">
+        <div class="hpbar"><div id="hpFill"></div></div>
+        <div id="hpText">100</div>
+      </div>
+      <div class="slots" id="slots"></div>
+      <div class="weapon" id="weaponName">—</div>
+    </div>
+    
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <!-- Карточка уровня -->
+  <div class="card" id="card">
+    <div class="card-sub" id="cardSub">ГЛАВА 1</div>
+    <div class="card-title" id="cardTitle">ЧЁРНЫЙ ЛЕС</div>
+    <div class="card-hint">
+      WASD — ДВИЖЕНИЕ<br>
+      ЛКМ — СТРЕЛЬБА / УДАР<br>
+      E — ОТКРЫТЬ СУНДУК<br>
+      F — ИСПОЛЬЗОВАТЬ ПРЕДМЕТ<br>
+      КОЛЕСО — СМЕНА ОРУЖИЯ
+    </div>
+  </div>
+
+  <!-- Экран конца игры -->
+  <div class="end hidden" id="end">
+    <h1 id="endTitle">ИГРА ПРОЙДЕНА</h1>
+    <p id="endStats"></p>
+    <button id="endBtn">НАЧАТЬ ЗАНОВО</button>
+  </div>
+
+  <!-- Пост-эффекты (CRT / Виньетка) -->
+  <div class="vignette"></div>
+  <div class="scanlines"></div>
+
+  <!-- Скрипты подключаются строго в таком порядке -->
+  <script src="engine.js"></script>
+  <script src="1.js"></script>
+  <script src="2.js"></script>
+  <script src="3.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
