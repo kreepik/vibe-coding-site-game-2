@@ -2,193 +2,1163 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>DARK WOODS: ESCAPE</title>
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <!-- Шрифты в стиле ретро-аркады и неонового экшена -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Press+Start+2P&family=Rubik+Glitch&display=swap" rel="stylesheet">
+
     <style>
-        * { box-sizing: border-box; user-select: none; }
-        html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #050608; color: #f4f4f5; font-family: 'Inter', sans-serif; overflow: hidden; }
-        .font-pixel { font-family: 'Press Start 2P', monospace; }
-        #gameCanvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
-        .retro-btn { background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%); border: 2px solid #fda4af; box-shadow: 0 4px 0 #4c0519; transition: transform 0.08s; cursor: pointer; }
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #050608;
+            color: #f4f4f5;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+        .font-pixel {
+            font-family: 'Press Start 2P', monospace;
+        }
+        .font-glitch {
+            font-family: 'Rubik Glitch', cursive;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        /* Неоновые эффекты в стиле Hotline Miami */
+        .hotline-border {
+            border: 2px solid #f43f5e;
+            box-shadow: 0 0 20px rgba(244, 63, 94, 0.35), inset 0 0 15px rgba(244, 63, 94, 0.15);
+        }
+        .hotline-text-glow {
+            text-shadow: 2px 2px 0px #be123c, -2px -2px 0px #06b6d4;
+        }
+        /* Стили редкости лута */
+        .rarity-common { border-color: #9ca3af; box-shadow: 0 0 25px rgba(156, 163, 175, 0.35); }
+        .rarity-uncommon { border-color: #22c55e; box-shadow: 0 0 30px rgba(34, 197, 94, 0.45); }
+        .rarity-rare { border-color: #3b82f6; box-shadow: 0 0 35px rgba(59, 130, 246, 0.55); }
+        .rarity-epic { border-color: #a855f7; box-shadow: 0 0 40px rgba(168, 85, 247, 0.65); }
+        .rarity-legendary { border-color: #eab308; box-shadow: 0 0 48px rgba(234, 179, 8, 0.75); }
+
+        .hotbar-slot {
+            transition: transform 0.1s ease, border-color 0.1s ease, background-color 0.1s ease;
+        }
+        .hotbar-slot.active {
+            border-color: #f43f5e;
+            background-color: rgba(244, 63, 94, 0.22);
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 0 14px rgba(244, 63, 94, 0.5);
+        }
+        .retro-btn {
+            background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+            border: 2px solid #fda4af;
+            box-shadow: 0 4px 0 #4c0519, 0 0 20px rgba(244, 63, 94, 0.45);
+            transition: transform 0.08s, filter 0.1s;
+        }
+        .retro-btn:hover { filter: brightness(1.12); }
         .retro-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #4c0519; }
-        .scanlines { background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%); background-size: 100% 4px; position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+
+        /* Анимация пульсации маркера входа в дом и торговца */
+        @keyframes pulseBadge {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-3px) scale(1.05); }
+        }
+        .badge-float {
+            animation: pulseBadge 1.8s ease-in-out infinite;
+        }
+
+        /* Лёгкий сканлайн-эффект поверх экрана */
+        .scanlines {
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.22) 50%
+            );
+            background-size: 100% 4px;
+        }
     </style>
 </head>
 <body>
-    <div class="relative w-full h-full">
+
+    <div id="gameContainer" class="relative w-full h-full">
+        <!-- Основной игровой холст -->
         <canvas id="gameCanvas"></canvas>
-        <div class="scanlines"></div>
 
-        <!-- Игровой интерфейс -->
-        <div id="hud" class="absolute inset-0 pointer-events-none p-4 flex flex-col justify-between hidden z-20">
-            <div class="flex justify-between items-start">
-                <div class="bg-zinc-900/90 border border-rose-500/50 p-3 rounded-xl shadow-lg">
-                    <div class="text-rose-400 font-bold text-xs uppercase" id="questTitle">ЦЕЛЬ: ДОБРАТЬСЯ ДО МОСТА</div>
-                    <div class="text-white text-xs mt-1" id="questSub">Идите на север</div>
+        <!-- Сканлайны и вспышка урона -->
+        <div class="scanlines absolute inset-0 pointer-events-none z-10"></div>
+        <div id="damageOverlay" class="absolute inset-0 pointer-events-none z-10 opacity-0 transition-opacity duration-150"
+             style="background: radial-gradient(circle, rgba(225,29,72,0) 45%, rgba(225,29,72,0.72) 100%);"></div>
+
+        <!-- ==================== ИГРОВОЙ HUD ==================== -->
+        <div id="hudOverlay" class="absolute inset-0 pointer-events-none p-3 sm:p-5 flex flex-col justify-between z-20 hidden">
+            
+            <!-- Верхняя панель HUD -->
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <!-- Левый верхний блок: Прогресс до моста и задача -->
+                <div class="bg-zinc-950/90 border border-rose-500/50 px-4 py-3 rounded-xl shadow-lg">
+                    <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-rose-400">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+                        <span id="questTitle">ЦЕЛЬ: ДОБРАТЬСЯ ДО МОСТА</span>
+                    </div>
+                    <div class="mt-2 flex items-center gap-3">
+                        <div class="w-44 sm:w-56 h-3 bg-zinc-900 border border-zinc-700 rounded-full overflow-hidden">
+                            <div id="distanceBar" class="h-full bg-gradient-to-r from-rose-600 via-amber-500 to-cyan-400 transition-all duration-150" style="width: 0%;"></div>
+                        </div>
+                        <span id="distanceText" class="font-pixel text-xs text-cyan-300">0 / 350м</span>
+                    </div>
+                    <div id="questSubtext" class="text-[11px] text-zinc-400 mt-1.5">
+                        Двигайтесь на север по лесу. Обыскивайте хижины и лавки торговцев.
+                    </div>
                 </div>
-                <div class="bg-zinc-900/90 border border-zinc-700 p-3 rounded-xl flex gap-4 text-xs font-bold pointer-events-auto">
-                    <div><span class="text-yellow-400">🪙</span> <span id="coinsText">0</span></div>
-                    <div><span class="text-cyan-400">ПАТРОНЫ:</span> <span id="ammoText">0</span></div>
-                    <div><span class="text-rose-400">УБИТО:</span> <span id="killsText">0</span></div>
-                    <button id="pauseBtn" class="text-amber-400 hover:text-white transition">⏸ ПАУЗА</button>
+
+                <!-- Правый верхний блок: Ресурсы, Счётчик убийств, Пауза и Звук -->
+                <div class="flex flex-col items-end gap-2">
+                    <div class="flex items-center gap-3 bg-zinc-950/90 border border-zinc-800 px-4 py-2.5 rounded-xl shadow-lg pointer-events-auto">
+                        <div class="flex items-center gap-1.5" title="Монеты для торговца">
+                            <span class="text-base">🪙</span>
+                            <span id="coinsText" class="font-pixel text-sm text-yellow-400">35</span>
+                        </div>
+                        <div class="w-px h-5 bg-zinc-800"></div>
+                        <div class="flex items-center gap-1.5" title="Патроны">
+                            <span class="text-zinc-400 text-[11px] font-bold">ПАТРОНЫ:</span>
+                            <span id="ammoText" class="font-pixel text-sm text-white">16</span>
+                        </div>
+                        <div class="w-px h-5 bg-zinc-800"></div>
+                        <div class="flex items-center gap-1.5" title="Убито врагов">
+                            <span class="text-zinc-400 text-[11px] font-bold">УБИТО:</span>
+                            <span id="killsText" class="font-pixel text-sm text-rose-400">0</span>
+                        </div>
+                        <div class="w-px h-5 bg-zinc-800"></div>
+                        <!-- Кнопка паузы -->
+                        <button id="pauseBtn" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-amber-300 cursor-pointer transition" title="Пауза (ESC / P)">
+                            ⏸ ПАУЗА
+                        </button>
+                        <!-- Кнопка вкл/выкл звука -->
+                        <button id="soundToggleBtn" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-cyan-300 cursor-pointer transition" title="Включить / Выключить звук">
+                            🔊 ЗВУК
+                        </button>
+                    </div>
+
+                    <!-- Активные пассивные эффекты таблеток -->
+                    <div id="buffsBar" class="flex flex-wrap justify-end gap-2">
+                        <span id="badgeBhop" class="hidden px-2.5 py-1 rounded-lg bg-yellow-500/20 border border-yellow-400 text-yellow-300 font-pixel text-[9px] shadow">
+                            ⚡ БХОП [ПРОБЕЛ]
+                        </span>
+                        <span id="badgeSprint" class="hidden px-2.5 py-1 rounded-lg bg-purple-500/20 border border-purple-400 text-purple-300 font-pixel text-[9px] shadow">
+                            🔥 АДРЕНАЛИН +50%
+                        </span>
+                    </div>
                 </div>
             </div>
-            <div class="flex justify-between items-end">
-                <div class="bg-zinc-900/90 border border-zinc-700 p-3 rounded-xl w-64">
-                    <div class="flex justify-between text-xs font-bold mb-1"><span class="text-rose-400">HP</span><span id="hpText">100/100</span></div>
-                    <div class="w-full h-3 bg-zinc-800 rounded overflow-hidden"><div id="hpBar" class="h-full bg-rose-500 w-full transition-all"></div></div>
+
+            <!-- Центр экрана: Всплывающие уведомления и Подсказка взаимодействия [E] -->
+            <div class="flex flex-col items-center justify-center my-auto">
+                <div id="toastBanner" class="px-4 py-2 rounded-xl bg-zinc-950/95 border border-cyan-400/70 text-xs sm:text-sm font-bold text-cyan-300 shadow-xl opacity-0 transition-opacity duration-200 mb-24">
+                    Уведомление
                 </div>
-                <div id="hotbar" class="flex gap-2 pointer-events-auto"></div>
+
+                <div id="interactBanner" class="mt-20 px-4 py-2 rounded-xl bg-zinc-950/95 border-2 border-amber-400 text-xs sm:text-sm font-bold text-white shadow-2xl hidden flex items-center gap-2.5 badge-float">
+                    <kbd class="px-2 py-0.5 bg-amber-400 text-zinc-950 font-pixel text-xs rounded">E</kbd>
+                    <span id="interactLabel">Открыть сундук</span>
+                </div>
+            </div>
+
+            <!-- Нижняя панель HUD: Здоровье, Выносливость и Хотбар на 9 слотов -->
+            <div class="flex flex-col lg:flex-row items-center lg:items-end justify-between gap-3">
+                <!-- Левый нижний блок: HP и Стамина -->
+                <div class="bg-zinc-950/90 border border-zinc-800 p-3.5 rounded-xl w-72 shadow-lg">
+                    <div class="flex justify-between items-center text-xs font-bold mb-1">
+                        <span class="text-rose-400">ЗДОРОВЬЕ</span>
+                        <span id="hpText" class="font-pixel text-xs text-white">100 / 100</span>
+                    </div>
+                    <div class="w-full h-3.5 bg-zinc-900 rounded overflow-hidden border border-zinc-700 mb-2.5">
+                        <div id="hpBar" class="h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-150" style="width: 100%;"></div>
+                    </div>
+
+                    <div class="flex justify-between items-center text-[11px] font-bold mb-1">
+                        <span class="text-cyan-400">ВЫНОСЛИВОСТЬ [SHIFT]</span>
+                        <span id="staminaText" class="font-mono text-cyan-300">100%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-zinc-900 rounded overflow-hidden border border-zinc-700">
+                        <div id="staminaBar" class="h-full bg-gradient-to-r from-cyan-500 to-teal-300 transition-all duration-75" style="width: 100%;"></div>
+                    </div>
+                </div>
+
+                <!-- Центр снизу: Инвентарь (слоты 1-9) -->
+                <div id="hotbarContainer" class="flex items-center gap-1 sm:gap-1.5 bg-zinc-950/90 border border-zinc-800 p-2 rounded-xl shadow-lg pointer-events-auto overflow-x-auto max-w-full">
+                    <!-- Слоты 1-9 заполняются из JS -->
+                </div>
+
+                <!-- Правый нижний блок: Фонарь и быстрое лечение -->
+                <div class="hidden sm:flex items-center gap-2 bg-zinc-950/90 border border-zinc-800 px-3.5 py-2.5 rounded-xl shadow-lg text-xs">
+                    <div class="pr-2.5 border-r border-zinc-800">
+                        <div class="text-[10px] text-zinc-400 font-bold">ФОНАРЬ [F]</div>
+                        <div id="flashlightHudState" class="font-pixel text-[10px] text-amber-400 mt-0.5">ВКЛ</div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] text-zinc-400 font-bold">БЫСТРЫЙ ХИЛ [Q]</div>
+                        <div class="font-pixel text-[10px] text-emerald-400 mt-0.5">БИНТ / АПТЕЧКА</div>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <!-- Стартовый экран -->
-        <div id="startScreen" class="absolute inset-0 bg-zinc-950/95 flex flex-col items-center justify-center z-50">
-            <h1 class="font-pixel text-4xl text-white mb-6 text-center leading-relaxed" style="text-shadow: 4px 4px 0 #be123c;">DARK WOODS<br><span class="text-xl">ESCAPE</span></h1>
-            <button id="startBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-white text-sm">ВОЙТИ В ЛЕС</button>
-            <p class="text-zinc-500 text-xs mt-4">WASD - Ходьба | ЛКМ - Стрельба | E - Взаимодействие | F - Фонарь</p>
+        <!-- ==================== ЭКРАН ПРЕДЫСТОРИИ ПЕРЕД ИГРОЙ ==================== -->
+        <div id="introScreen" class="absolute inset-0 bg-zinc-950/95 flex items-center justify-center p-4 sm:p-6 z-40">
+            <div class="max-w-2xl w-full bg-zinc-900/95 hotline-border rounded-2xl p-6 sm:p-8 shadow-2xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-4 mb-5">
+                    <div>
+                        <div class="text-[10px] font-pixel text-cyan-400 tracking-widest uppercase mb-1">TOP-DOWN NEON SURVIVAL</div>
+                        <h1 class="font-glitch text-3xl sm:text-4xl text-white hotline-text-glow tracking-wide">
+                            DARK WOODS: ESCAPE
+                        </h1>
+                    </div>
+                    <span class="px-3 py-1 bg-rose-500/20 border border-rose-500 rounded-lg font-pixel text-[10px] text-rose-300">
+                        EDITION 2D
+                    </span>
+                </div>
+
+                <!-- ===================================================================== -->
+                <!-- ЗДЕСЬ ТЫ МОЖЕШЬ НАПИСАТЬ СВОЮ ПРЕДЫСТОРИЮ ПЕРСОНАЖА -->
+                <!-- ===================================================================== -->
+                <div class="bg-zinc-950/90 border border-zinc-800 rounded-xl p-4 sm:p-5 mb-6">
+                    <div class="flex items-center gap-2 text-xs font-bold text-rose-400 uppercase tracking-wider mb-2">
+                        <span>📼</span>
+                        <span>Запись #01 — Предыстория</span>
+                    </div>
+                    <p id="customBackstory" class="text-sm sm:text-base text-zinc-200 leading-relaxed">
+                        Поздний звонок на автоответчик. Координаты в глухом лесу на севере и короткая фраза: «Если хочешь выбраться живым — доберись до старого моста до рассвета». Машина заглохла в чаще, в руке только старый нож и мощный фонарь. Из темноты между соснами уже сверкают голодные глаза волков и жутких лесных тварей...
+                    </p>
+                </div>
+                <!-- ===================================================================== -->
+
+                <!-- Памятка по управлению -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6 text-xs">
+                    <div class="bg-zinc-950/80 border border-zinc-800 p-2.5 rounded-lg">
+                        <div class="text-cyan-400 font-bold mb-0.5">WASD + SHIFT</div>
+                        <div class="text-zinc-400">Движение и рывок</div>
+                    </div>
+                    <div class="bg-zinc-950/80 border border-zinc-800 p-2.5 rounded-lg">
+                        <div class="text-rose-400 font-bold mb-0.5">МЫШЬ + ЛКМ</div>
+                        <div class="text-zinc-400">Прицел и атака</div>
+                    </div>
+                    <div class="bg-zinc-950/80 border border-zinc-800 p-2.5 rounded-lg">
+                        <div class="text-amber-400 font-bold mb-0.5">E / F / Q</div>
+                        <div class="text-zinc-400">Лут / Фонарь / Хил</div>
+                    </div>
+                    <div class="bg-zinc-950/80 border border-zinc-800 p-2.5 rounded-lg">
+                        <div class="text-yellow-400 font-bold mb-0.5">ESC / P / 1-9</div>
+                        <div class="text-zinc-400">Пауза / Слоты</div>
+                    </div>
+                </div>
+
+                <button id="startGameBtn" class="retro-btn w-full py-4 rounded-xl font-pixel text-sm sm:text-base text-white cursor-pointer tracking-wider">
+                    ВОЙТИ В ЛЕС
+                </button>
+            </div>
         </div>
 
-        <!-- Экран паузы -->
-        <div id="pauseScreen" class="absolute inset-0 bg-black/80 flex flex-col items-center justify-center hidden z-50">
-            <h2 class="font-pixel text-3xl text-white mb-6">ПАУЗА</h2>
-            <button id="resumeBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-white text-sm mb-4">ПРОДОЛЖИТЬ</button>
-            <button id="restartBtn" class="text-zinc-400 hover:text-white underline text-sm">Начать заново</button>
+        <!-- ==================== МЕНЮ ПАУЗЫ [ESC / P] ==================== -->
+        <div id="pauseModal" class="absolute inset-0 bg-black/85 hidden items-center justify-center p-4 z-50">
+            <div class="max-w-md w-full bg-zinc-900 border-2 border-cyan-400 rounded-2xl p-6 text-center shadow-2xl">
+                <div class="text-[10px] font-pixel text-cyan-400 uppercase tracking-widest mb-2">ИГРА ПРИОСТАНОВЛЕНА</div>
+                <h2 class="font-glitch text-3xl text-white hotline-text-glow mb-3">ПАУЗА</h2>
+                <p class="text-xs sm:text-sm text-zinc-300 mb-6">
+                    Двери хижин защищают от волков, когда они закрыты. Берегите патроны для двустволки и найдите топор у сломанного моста.
+                </p>
+                <div class="space-y-3">
+                    <button id="resumeGameBtn" class="retro-btn w-full py-3.5 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">
+                        ПРОДОЛЖИТЬ [ESC / P]
+                    </button>
+                    <button id="restartFromPauseBtn" class="w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 font-pixel text-xs text-zinc-200 cursor-pointer transition">
+                        НАЧАТЬ ЗАНОВО
+                    </button>
+                </div>
+            </div>
         </div>
 
-        <!-- Экран перехода уровней -->
-        <div id="transitionScreen" class="absolute inset-0 bg-black flex flex-col items-center justify-center hidden z-50">
-            <h2 id="transitionTitle" class="font-pixel text-4xl text-white mb-4">УРОВЕНЬ 2</h2>
-            <p id="transitionDesc" class="text-zinc-400 mb-8">Болотная лесопилка</p>
-            <button id="nextLevelBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-white text-sm">ДАЛЕЕ</button>
+        <!-- ==================== КАРТОЧКА ПОЛУЧЕНИЯ ЛУТА ИЗ СУНДУКА ==================== -->
+        <div id="lootModal" class="absolute inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
+            <div id="lootCard" class="max-w-md w-full bg-zinc-900 border-4 rounded-2xl p-6 text-center rarity-common transform transition-all">
+                <div id="lootRarityBadge" class="inline-block px-3.5 py-1 rounded-full text-[10px] font-pixel uppercase tracking-wider mb-3">
+                    ОБЫЧНОЕ
+                </div>
+                <div id="lootIcon" class="text-6xl my-3 drop-shadow-lg">🩹</div>
+                <h2 id="lootTitle" class="font-pixel text-lg sm:text-xl text-white mb-2">БИНТ</h2>
+                <p id="lootDesc" class="text-sm text-zinc-300 mb-4 leading-relaxed">
+                    Описание предмета
+                </p>
+                <div id="lootStats" class="bg-zinc-950 border border-zinc-800 rounded-xl py-2.5 px-3 text-xs font-mono text-cyan-300 mb-5">
+                    Характеристики
+                </div>
+                <button id="claimLootBtn" class="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-pixel text-xs sm:text-sm font-bold cursor-pointer shadow-lg transition">
+                    ПОЛУЧИТЬ
+                </button>
+            </div>
         </div>
 
-        <!-- Экран смерти -->
-        <div id="deathScreen" class="absolute inset-0 bg-black/90 flex flex-col items-center justify-center hidden z-50">
-            <h2 class="font-pixel text-4xl text-rose-600 mb-4">ВЫ ПОГИБЛИ</h2>
-            <p class="text-zinc-400 mb-8">Лес забрал вас...</p>
-            <button id="restartDeathBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-white text-sm">ПОПРОБОВАТЬ СНОВА</button>
+        <!-- ==================== ДИАЛОГОВОЕ ОКНО ТОРГОВЦА ==================== -->
+        <div id="traderModal" class="absolute inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
+            <div class="max-w-xl w-full bg-zinc-900 border-2 border-amber-500 rounded-2xl p-5 sm:p-6 shadow-2xl">
+                <div class="flex items-start justify-between border-b border-zinc-800 pb-4 mb-4">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-xl bg-zinc-950 border-2 border-amber-400 flex items-center justify-center text-2xl shadow">
+                            🛒
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-pixel text-sm sm:text-base text-amber-400">ЛЕСНОЙ ТОРГОВЕЦ</h3>
+                                <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 font-pixel text-[9px] text-amber-300">ЛАВКА</span>
+                            </div>
+                            <p id="traderSpeech" class="text-xs text-zinc-300 italic mt-1">
+                                «Слышишь вой и треск веток? Бери ствол, аптечки или бочку погорячее — до моста ещё нужно дожить».
+                            </p>
+                        </div>
+                    </div>
+                    <div class="bg-zinc-950 border border-zinc-800 px-3 py-1.5 rounded-xl flex items-center gap-1.5 shrink-0">
+                        <span>🪙</span>
+                        <span id="traderCoinsDisplay" class="font-pixel text-xs text-yellow-400">0</span>
+                    </div>
+                </div>
+
+                <!-- 5 случайных товаров -->
+                <div id="traderStockList" class="space-y-2.5 max-h-72 overflow-y-auto pr-1 mb-5"></div>
+
+                <button id="closeTraderBtn" class="w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 font-pixel text-xs text-white cursor-pointer transition">
+                    УЙТИ ОТ ЛАВКИ [E / ESC]
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== ЭКРАН СМЕРТИ / ПОБЕДЫ ==================== -->
+        <div id="endScreen" class="absolute inset-0 bg-zinc-950/95 hidden flex-col items-center justify-center p-6 text-center z-50">
+            <div id="endBadge" class="px-3.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500 text-rose-400 font-pixel text-[10px] mb-3">
+                ВЫ ПОГИБЛИ
+            </div>
+            <h2 id="endTitle" class="font-glitch text-4xl sm:text-5xl text-white hotline-text-glow mb-3">
+                КОНЕЦ ПУТИ
+            </h2>
+            <p id="endDesc" class="text-sm sm:text-base text-zinc-300 max-w-md mb-6">
+                Ночной лес оказался сильнее. Попробуйте снова!
+            </p>
+
+            <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-7 max-w-md w-full">
+                <div class="bg-zinc-900 border border-zinc-800 p-3.5 rounded-xl">
+                    <div class="text-[10px] text-zinc-400 font-bold">УБИТО</div>
+                    <div id="statKills" class="font-pixel text-base sm:text-lg text-rose-400 mt-1">0</div>
+                </div>
+                <div class="bg-zinc-900 border border-zinc-800 p-3.5 rounded-xl">
+                    <div class="text-[10px] text-zinc-400 font-bold">МОНЕТЫ</div>
+                    <div id="statCoins" class="font-pixel text-base sm:text-lg text-yellow-400 mt-1">0</div>
+                </div>
+                <div class="bg-zinc-900 border border-zinc-800 p-3.5 rounded-xl">
+                    <div class="text-[10px] text-zinc-400 font-bold">ВРЕМЯ</div>
+                    <div id="statTime" class="font-pixel text-base sm:text-lg text-cyan-400 mt-1">0с</div>
+                </div>
+            </div>
+
+            <button id="restartBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">
+                ИГРАТЬ СНОВА
+            </button>
         </div>
     </div>
 
     <script>
-        // ==========================================
-        // ВСЯ ИГРА В ОДНОМ СКРИПТЕ
-        // ==========================================
-
-        // Звуки
+        /**
+         * ============================================================================
+         * 1. ПРОЦЕДУРНЫЙ WEB AUDIO API СИНТЕЗАТОР ЗВУКОВ
+         * ============================================================================
+         */
         class AudioEngine {
-            constructor() { this.ctx = null; this.muted = false; }
-            init() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === 'suspended') this.ctx.resume(); }
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioCtx();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
             noise(duration, freq, type = 'lowpass', vol = 0.2) {
                 if (this.muted || !this.ctx) return;
                 try {
-                    const len = Math.floor(this.ctx.sampleRate * duration); const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate); const data = buf.getChannelData(0);
+                    const len = Math.floor(this.ctx.sampleRate * duration);
+                    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+                    const data = buf.getChannelData(0);
                     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-                    const src = this.ctx.createBufferSource(); src.buffer = buf; const filter = this.ctx.createBiquadFilter(); filter.type = type; filter.frequency.setValueAtTime(freq, this.ctx.currentTime);
-                    const gain = this.ctx.createGain(); gain.gain.setValueAtTime(vol, this.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
-                    src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination); src.start();
+
+                    const src = this.ctx.createBufferSource();
+                    src.buffer = buf;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = type;
+                    filter.frequency.setValueAtTime(freq, this.ctx.currentTime);
+
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                    src.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    src.start();
                 } catch (e) {}
             }
+
             tone(f1, f2, duration, type = 'sawtooth', vol = 0.15) {
                 if (this.muted || !this.ctx) return;
                 try {
-                    const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
-                    osc.type = type; osc.frequency.setValueAtTime(f1, this.ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), this.ctx.currentTime + duration);
-                    gain.gain.setValueAtTime(vol, this.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
-                    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(); osc.stop(this.ctx.currentTime + duration);
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(f1, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), this.ctx.currentTime + duration);
+
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
                 } catch (e) {}
             }
-            shot() { this.noise(0.15, 2000, 'lowpass', 0.3); this.tone(300, 50, 0.1, 'sawtooth', 0.2); }
-            hit() { this.noise(0.1, 800, 'lowpass', 0.2); this.tone(150, 40, 0.1, 'square', 0.1); }
-            hurt() { this.tone(100, 30, 0.2, 'sawtooth', 0.3); }
-            pickup() { this.tone(800, 1200, 0.1, 'sine', 0.1); }
+
+            step(onWood = false) {
+                if (onWood) {
+                    this.tone(150, 75, 0.05, 'triangle', 0.09);
+                } else {
+                    this.noise(0.06, 520, 'bandpass', 0.07);
+                }
+            }
+
+            doorCreak() {
+                this.tone(190, 125, 0.16, 'triangle', 0.12);
+                this.noise(0.11, 650, 'bandpass', 0.08);
+            }
+
+            flashlight() {
+                this.tone(1350, 850, 0.035, 'square', 0.07);
+            }
+
+            slash(heavy = false) {
+                this.noise(heavy ? 0.24 : 0.13, heavy ? 850 : 1500, 'bandpass', heavy ? 0.25 : 0.16);
+                this.tone(heavy ? 280 : 420, 65, heavy ? 0.22 : 0.12, 'triangle', 0.14);
+            }
+
+            pistol() {
+                this.noise(0.16, 2400, 'lowpass', 0.35);
+                this.tone(340, 55, 0.14, 'sawtooth', 0.24);
+            }
+
+            revolver() {
+                this.noise(0.28, 1750, 'lowpass', 0.48);
+                this.tone(230, 38, 0.25, 'sawtooth', 0.34);
+            }
+
+            shotgun() {
+                this.noise(0.48, 1200, 'lowpass', 0.7);
+                this.tone(155, 25, 0.4, 'sawtooth', 0.5);
+                setTimeout(() => {
+                    this.tone(600, 900, 0.08, 'square', 0.08);
+                }, 320);
+            }
+
+            throwBall() {
+                this.tone(240, 540, 0.12, 'sine', 0.15);
+            }
+
+            ballHit() {
+                this.tone(180, 80, 0.1, 'sine', 0.2);
+            }
+
+            gore() {
+                this.noise(0.24, 680, 'lowpass', 0.32);
+                this.tone(130, 42, 0.18, 'square', 0.16);
+            }
+
+            ripKill() {
+                this.noise(0.32, 1650, 'bandpass', 0.46);
+                this.noise(0.22, 420, 'lowpass', 0.38);
+                this.tone(260, 48, 0.26, 'sawtooth', 0.28);
+                setTimeout(() => {
+                    this.noise(0.14, 2100, 'highpass', 0.25);
+                }, 65);
+            }
+
+            explosion() {
+                this.noise(0.65, 520, 'lowpass', 0.75);
+                this.tone(110, 22, 0.58, 'sawtooth', 0.52);
+            }
+
+            enemySound(isMonster) {
+                if (isMonster) {
+                    this.tone(88, 36, 0.38, 'sawtooth', 0.22);
+                } else {
+                    this.tone(185, 92, 0.22, 'sawtooth', 0.15);
+                }
+            }
+
+            playerHurt() {
+                this.tone(125, 42, 0.26, 'sawtooth', 0.34);
+                this.noise(0.16, 620, 'lowpass', 0.25);
+            }
+
+            coin() {
+                this.tone(1040, 1560, 0.11, 'sine', 0.14);
+            }
+
+            chest() {
+                this.tone(330, 660, 0.24, 'triangle', 0.18);
+            }
+
+            heal() {
+                this.tone(440, 880, 0.28, 'sine', 0.16);
+            }
+
+            chop() {
+                this.noise(0.15, 820, 'bandpass', 0.36);
+                this.tone(175, 62, 0.13, 'square', 0.24);
+            }
+
+            treeFall() {
+                this.noise(0.75, 310, 'lowpass', 0.45);
+                this.tone(105, 28, 0.72, 'sawtooth', 0.3);
+            }
+
+            carStart() {
+                this.tone(65, 190, 0.9, 'sawtooth', 0.35);
+                setTimeout(() => this.tone(120, 260, 0.7, 'sawtooth', 0.3), 400);
+            }
         }
 
-        // Предметы
+        /**
+         * ============================================================================
+         * 2. БАЗА ПРЕДМЕТОВ, ОРУЖИЯ И РЕДКОСТЕЙ
+         * ============================================================================
+         */
         const ITEMS = {
-            knife: { id: 'knife', name: 'Нож', kind: 'melee', icon: '🔪', damage: 40, cooldown: 0.3, range: 60 },
-            pistol: { id: 'pistol', name: 'Пистолет', kind: 'gun', icon: '🔫', damage: 50, cooldown: 0.25, ammoCost: 1 },
-            shotgun: { id: 'shotgun', name: 'Дробовик', kind: 'gun', icon: '💥', damage: 30, cooldown: 0.7, pellets: 6, spread: 0.3, ammoCost: 2 },
-            axe: { id: 'axe', name: 'Топор', kind: 'axe', icon: '🪓', damage: 80, cooldown: 0.5, range: 70 }
+            knife: {
+                id: 'knife', name: 'Складной нож', category: 'weapon', kind: 'melee',
+                rarity: 'common', rarityName: 'СТАРТОВОЕ', icon: '🔪',
+                damage: 38, cooldown: 0.32, range: 64, arc: 1.1,
+                desc: 'Острый стальной клинок для быстрых выпадов в ближнем бою.',
+                stats: 'Урон: 38 • Быстрые выпады'
+            },
+            kerambit: {
+                id: 'kerambit', name: 'Керамбит «Коготь»', category: 'weapon', kind: 'melee',
+                rarity: 'epic', rarityName: 'ЭПИЧЕСКОЕ', icon: '🪝',
+                damage: 65, cooldown: 0.20, range: 68, arc: 1.6,
+                desc: 'Изогнутый тактический клинок с кольцом. Молниеносные круговые взмахи.',
+                stats: 'Урон: 65 • Сверхбыстрая серия ударов'
+            },
+            saber: {
+                id: 'saber', name: 'Офицерская сабля', category: 'weapon', kind: 'melee',
+                rarity: 'epic', rarityName: 'ЭПИЧЕСКОЕ', icon: '⚔️',
+                damage: 85, cooldown: 0.42, range: 92, arc: 2.1, cleave: true,
+                desc: 'Длинный изогнутый клинок с гардой. Широкий рубящий след задевает толпу.',
+                stats: 'Урон: 85 • Широкий удар по площади'
+            },
+            katana: {
+                id: 'katana', name: 'Катана «Кровавая Луна»', category: 'weapon', kind: 'melee',
+                rarity: 'legendary', rarityName: 'ЛЕГЕНДАРНОЕ', icon: '🗡️',
+                damage: 170, cooldown: 0.28, range: 105, arc: 2.3, cleave: true,
+                desc: 'Легендарная сталь с неоново-белым шлейфом. Разрубает врагов с критами!',
+                stats: 'Урон: 170 • Мгновенная расправа по площади'
+            },
+            pistol: {
+                id: 'pistol', name: 'Пистолет 9мм', category: 'weapon', kind: 'gun',
+                rarity: 'rare', rarityName: 'РЕДКОЕ', icon: '🔫',
+                damage: 48, cooldown: 0.25, pellets: 1, spread: 0.04, ammoCost: 1,
+                desc: 'Полуавтоматический пистолет с подвижным затвором. Точен на дистанции.',
+                stats: 'Урон: 48 • 1 патрон за выстрел'
+            },
+            revolver: {
+                id: 'revolver', name: 'Револьвер .44 Магнум', category: 'weapon', kind: 'gun',
+                rarity: 'epic', rarityName: 'ЭПИЧЕСКОЕ', icon: '🤠',
+                damage: 115, cooldown: 0.48, pellets: 1, spread: 0.02, ammoCost: 1,
+                desc: 'Тяжёлый револьвер с длинным стволом. Сносит волков с одного выстрела.',
+                stats: 'Урон: 115 • Мощная пробивная сила'
+            },
+            shotgun: {
+                id: 'shotgun', name: 'Двустволка «Мясник»', category: 'weapon', kind: 'gun',
+                rarity: 'legendary', rarityName: 'ЛЕГЕНДАРНОЕ', icon: '💥',
+                damage: 36, cooldown: 0.68, pellets: 8, spread: 0.28, ammoCost: 2,
+                desc: 'Два параллельных ствола. В упор разрывает монстров в стиле Hotline Miami!',
+                stats: 'Урон: 36 × 8 дробинок • 2 патрона'
+            },
+            ball: {
+                id: 'ball', name: 'Тяжёлый мяч', category: 'weapon', kind: 'ball',
+                rarity: 'rare', rarityName: 'РЕДКОЕ', icon: '🏀',
+                damage: 25, cooldown: 0.55,
+                desc: 'Отскакивает от стен и врагов, сильно отталкивая и оглушая хищников.',
+                stats: 'Урон: 25 • Сильное отталкивание и стан'
+            },
+            axe: {
+                id: 'axe', name: 'Лесорубный топор', category: 'weapon', kind: 'axe',
+                rarity: 'legendary', rarityName: 'КВЕСТОВОЕ', icon: '🪓',
+                damage: 95, cooldown: 0.48, range: 78, arc: 1.5,
+                desc: 'Тяжёлый топор с широким лезвием. Срубите им 5 деревьев для починки моста!',
+                stats: 'Рубит деревья • Урон в бою: 95'
+            },
+            bandage: {
+                id: 'bandage', name: 'Стерильный бинт', category: 'consumable', heal: 33,
+                rarity: 'common', rarityName: 'ОБЫЧНОЕ', icon: '🩹',
+                desc: 'Перевязывает глубокие раны и восстанавливает +33% здоровья.',
+                stats: 'Лечение: +33 HP (ЛКМ или Q)'
+            },
+            medkit: {
+                id: 'medkit', name: 'Полевая аптечка', category: 'consumable', heal: 66,
+                rarity: 'uncommon', rarityName: 'НЕОБЫЧНОЕ', icon: '🧰',
+                desc: 'Полный набор медикаментов. Восстанавливает +66% здоровья.',
+                stats: 'Лечение: +66 HP (ЛКМ или Q)'
+            },
+            pill_bhop: {
+                id: 'pill_bhop', name: 'Таблетка «БХОП»', category: 'passive', buff: 'bhop',
+                rarity: 'legendary', rarityName: 'ЛЕГЕНДАРНОЕ', icon: '💊',
+                desc: 'Открывает распрыжку! Прыгайте на Пробел в движении, чтобы разгоняться.',
+                stats: 'Пассивный навык: Банни-хоп на Пробел'
+            },
+            pill_sprint: {
+                id: 'pill_sprint', name: 'Таблетка Адреналина', category: 'passive', buff: 'sprint',
+                rarity: 'epic', rarityName: 'ЭПИЧЕСКОЕ', icon: '🧪',
+                desc: 'Увеличивает скорость бега на Shift на +50% и повышает запас выносливости.',
+                stats: 'Пассивный навык: +50% бег и стамина'
+            },
+            coins_pack: {
+                id: 'coins_pack', name: 'Горсть золотых монет', category: 'coins', amount: 22,
+                rarity: 'common', rarityName: 'ОБЫЧНОЕ', icon: '🪙',
+                desc: 'Блестящие монеты для покупки снаряжения у лесного торговца.',
+                stats: '+22 монеты'
+            },
+            ammo_pack: {
+                id: 'ammo_pack', name: 'Коробка патронов', category: 'ammo', amount: 12,
+                rarity: 'uncommon', rarityName: 'НЕОБЫЧНОЕ', icon: '📦',
+                desc: 'Универсальные патроны для пистолета, револьвера и двустволки.',
+                stats: '+12 патронов'
+            }
         };
 
-        // Главный класс
-        class Game {
+        /**
+         * ============================================================================
+         * 3. ГЛАВНЫЙ ДВИЖОК 2D ИГРЫ DARK WOODS: ESCAPE
+         * ============================================================================
+         */
+        class DarkWoodsGame {
             constructor() {
                 this.canvas = document.getElementById('gameCanvas');
                 this.ctx = this.canvas.getContext('2d');
                 this.audio = new AudioEngine();
-                this.state = 'MENU'; // MENU, PLAYING, PAUSED, TRANSITION, DEAD
-                this.level = 1;
-                this.world = { w: 2000, h: -10000 };
-                
-                this.player = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, hp: 100, maxHp: 100, radius: 18, ammo: 30, coins: 0, kills: 0, attackCd: 0, swing: 0 };
-                this.inv = [ITEMS.knife, ITEMS.pistol, null, null, null, null, null, null, null];
-                this.slot = 0;
-                
+
+                this.worldWidth = 2400;
+                this.bridgeY = -10500;
+                this.metersScale = 30;
+
+                this.state = 'INTRO';
+                this.startTime = 0;
+                this.pauseAccumulated = 0;
+                this.pauseStartedAt = 0;
+                this.elapsedSec = 0;
+                this.lastFrame = performance.now();
+
+                this.hasAxe = false;
+                this.treesChopped = 0;
+                this.treesNeeded = 5;
+                this.bridgeRepaired = false;
+
+                this.player = {
+                    x: 0,
+                    y: 0,
+                    vx: 0,
+                    vy: 0,
+                    angle: -Math.PI / 2,
+                    radius: 18,
+                    hp: 100,
+                    maxHp: 100,
+                    stamina: 100,
+                    maxStamina: 100,
+                    coins: 35,
+                    ammo: 16,
+                    kills: 0,
+                    invuln: 0,
+                    flashlightOn: true,
+                    hasBhop: false,
+                    hasSprintBuff: false,
+                    z: 0,
+                    vz: 0,
+                    bhopSpeedBonus: 0,
+                    walkCycle: 0,
+                    stepTimer: 0,
+                    swingTimer: 0,
+                    swingDuration: 0.25,
+                    swingHitDone: false,
+                    recoil: 0,
+                    muzzleFlash: 0,
+                    attackCd: 0
+                };
+
+                this.inventory = new Array(9).fill(null);
+                this.inventory[0] = ITEMS.knife;
+                this.activeSlot = 0;
+
                 this.camera = { x: 0, y: 0, shake: 0 };
-                this.mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false };
+                this.mouse = { screenX: 0, screenY: 0, worldX: 0, worldY: 0, down: false };
                 this.keys = {};
-                
-                this.enemies = [];
-                this.bullets = [];
+
+                this.groundDetails = [];
                 this.trees = [];
                 this.cabins = [];
                 this.traders = [];
-                this.gasCans = 0;
-                this.bridgeRepaired = false;
-                this.gateOpen = false;
-                this.escapeCar = null;
-                this.generator = null;
-                this.exitGate = null;
+                this.barrels = [];
+                this.ambushZones = [];
+                this.enemies = [];
+                this.bullets = [];
+                this.shells = [];
+                this.balls = [];
+                this.coinsDrops = [];
+                this.particles = [];
+                this.goreChunks = [];
+                this.stuckBlood = [];
+                this.bloodPools = [];
+                this.slashEffects = [];
+                this.spawnTimer = 2.0;
+                this.nearbyInteract = null;
+                this.pendingLoot = null;
+                this.toastTimer = null;
 
-                this.setupEvents();
-                this.resize();
-                this.generateLevel(1);
-                this.renderHotbar();
-                this.updateHUD();
-                
-                // Запускаем цикл
-                this.lastTime = performance.now();
-                requestAnimationFrame(this.loop.bind(this));
+                for (let i = 0; i < 480; i++) {
+                    const roll = Math.random();
+                    let type = 'grass';
+                    if (roll < 0.24) type = 'moss';
+                    else if (roll < 0.44) type = 'fern';
+                    else if (roll < 0.62) type = 'bush';
+                    else if (roll < 0.76) type = 'leaf';
+                    else if (roll < 0.88) type = 'rock';
+                    else type = 'stump';
+
+                    this.groundDetails.push({
+                        x: (Math.random() - 0.5) * this.worldWidth,
+                        y: 260 - Math.random() * (Math.abs(this.bridgeY) + 950),
+                        type,
+                        size: 5 + Math.random() * 11,
+                        rot: Math.random() * Math.PI * 2,
+                        shade: Math.random()
+                    });
+                }
+
+                const houseConfigs = [
+                    { size: 'small',  x: -340, y: -1100, doorSide: 'right', chests: 1 },
+                    { size: 'medium', x: 360,  y: -2500, doorSide: 'left',  chests: 2 },
+                    { size: 'large',  x: -390, y: -4200, doorSide: 'right', chests: 3 },
+                    { size: 'medium', x: 350,  y: -6000, doorSide: 'left',  chests: 1 },
+                    { size: 'large',  x: -380, y: -7800, doorSide: 'right', chests: 3 },
+                    { size: 'medium', x: 340,  y: -9300, doorSide: 'left',  chests: 2 }
+                ];
+
+                houseConfigs.forEach((c, idx) => {
+                    const dims = c.size === 'small'
+                        ? { w: 216, h: 176, doorLen: 60 }
+                        : c.size === 'large'
+                            ? { w: 360, h: 276, doorLen: 76 }
+                            : { w: 268, h: 216, doorLen: 68 };
+
+                    const halfW = dims.w / 2;
+                    const hingeX = c.doorSide === 'left' ? c.x - halfW + 7 : c.x + halfW - 7;
+                    const hingeY = c.y - dims.doorLen / 2;
+
+                    const chestOffsets = c.chests === 1
+                        ? [{ ox: 0, oy: 0 }]
+                        : c.chests === 2
+                            ? [
+                                { ox: c.doorSide === 'left' ? 54 : -54, oy: -48 },
+                                { ox: c.doorSide === 'left' ? 54 : -54, oy: 48 }
+                            ]
+                            : [
+                                { ox: -95, oy: -68 },
+                                { ox: 95,  oy: -68 },
+                                { ox: 0,   oy: 72 }
+                            ];
+
+                    const chests = chestOffsets.map((off, chIdx) => ({
+                        id: `${idx}_${chIdx}`,
+                        x: c.x + off.ox,
+                        y: c.y + off.oy,
+                        opened: false
+                    }));
+
+                    const innerWalls = [];
+                    if (c.size === 'medium') {
+                        const divX = c.x + (c.doorSide === 'left' ? 12 : -12);
+                        innerWalls.push({ x1: divX - 5, y1: c.y - dims.h / 2 + 14, x2: divX + 5, y2: c.y - 24 });
+                        innerWalls.push({ x1: divX - 5, y1: c.y + 24, x2: divX + 5, y2: c.y + dims.h / 2 - 14 });
+                    } else if (c.size === 'large') {
+                        innerWalls.push({ x1: c.x - 16, y1: c.y - dims.h / 2 + 14, x2: c.x - 6, y2: c.y - 28 });
+                        innerWalls.push({ x1: c.x - 16, y1: c.y + 28, x2: c.x - 6, y2: c.y + dims.h / 2 - 14 });
+                        innerWalls.push({ x1: c.x - 16, y1: c.y + 16, x2: c.x + dims.w / 2 - 14, y2: c.y + 26 });
+                    }
+
+                    this.cabins.push({
+                        id: idx,
+                        size: c.size,
+                        x: c.x,
+                        y: c.y,
+                        w: dims.w,
+                        h: dims.h,
+                        doorSide: c.doorSide,
+                        hingeX,
+                        hingeY,
+                        doorLength: dims.doorLen,
+                        doorAngle: 0,
+                        doorTargetAngle: 0,
+                        doorCreakCd: 0,
+                        chests,
+                        innerWalls,
+                        playerInside: false
+                    });
+                });
+
+                const traderCoords = [
+                    { x: 250,  y: -1750 },
+                    { x: -260, y: -5100 },
+                    { x: 260,  y: -8550 }
+                ];
+                traderCoords.forEach((t, idx) => {
+                    this.traders.push({
+                        id: idx,
+                        x: t.x,
+                        y: t.y,
+                        stock: this.createTraderStock()
+                    });
+                });
+
+                const barrelSpots = [
+                    { x: -45, y: -720 },
+                    { x: 55,  y: -1450 },
+                    { x: -60, y: -2950 },
+                    { x: 45,  y: -3650 },
+                    { x: -50, y: -4680 },
+                    { x: 65,  y: -6650 },
+                    { x: -55, y: -7250 },
+                    { x: 50,  y: -8950 },
+                    { x: -40, y: -9850 }
+                ];
+                barrelSpots.forEach((b, i) => {
+                    this.barrels.push({
+                        id: i,
+                        x: b.x,
+                        y: b.y,
+                        radius: 17,
+                        hp: 25,
+                        exploded: false
+                    });
+                });
+
+                const ambushYs = [-1950, -4450, -7550, -9600];
+                ambushYs.forEach((ay, idx) => {
+                    this.ambushZones.push({
+                        id: idx,
+                        y: ay,
+                        triggered: false
+                    });
+                });
+
+                for (let i = 0; i < 650; i++) {
+                    const tx = (Math.random() - 0.5) * (this.worldWidth - 100);
+                    const ty = 260 - Math.random() * (Math.abs(this.bridgeY) + 1100);
+
+                    const pathCenterX = Math.sin(ty * 0.0018) * 90;
+                    if (Math.abs(tx - pathCenterX) < 115) continue;
+                    if (ty < this.bridgeY + 260 && ty > this.bridgeY - 450 && Math.abs(tx) < 380) continue;
+
+                    let blocked = false;
+                    for (const cab of this.cabins) {
+                        if (Math.abs(tx - cab.x) < cab.w * 0.78 && Math.abs(ty - cab.y) < cab.h * 0.78) {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    for (const tr of this.traders) {
+                        if (Math.hypot(tx - tr.x, ty - tr.y) < 185) {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    for (const br of this.barrels) {
+                        if (Math.hypot(tx - br.x, ty - br.y) < 70) {
+                            blocked = true;
+                            break;
+                        }
+                    }
+                    if (blocked) continue;
+
+                    this.trees.push({
+                        x: tx,
+                        y: ty,
+                        trunkRadius: 15,
+                        crownRadius: 48 + Math.random() * 24,
+                        isPine: Math.random() > 0.45,
+                        rot: Math.random() * Math.PI * 2,
+                        choppable: false,
+                        hp: 3,
+                        fallen: false,
+                        fallAngle: 0
+                    });
+                }
+
+                const chopSpots = [
+                    { x: -210, y: this.bridgeY + 150 },
+                    { x: 220,  y: this.bridgeY + 140 },
+                    { x: -260, y: this.bridgeY + 290 },
+                    { x: 250,  y: this.bridgeY + 280 },
+                    { x: -160, y: this.bridgeY + 410 }
+                ];
+                chopSpots.forEach(pt => {
+                    this.trees.push({
+                        x: pt.x,
+                        y: pt.y,
+                        trunkRadius: 18,
+                        crownRadius: 56,
+                        isPine: false,
+                        rot: Math.random() * Math.PI * 2,
+                        choppable: true,
+                        hp: 3,
+                        fallen: false,
+                        fallAngle: 0
+                    });
+                });
+
+                this.axeItem = {
+                    x: 115,
+                    y: this.bridgeY + 75,
+                    collected: false
+                };
+
+                this.escapeCar = {
+                    x: 0,
+                    y: this.bridgeY - 360
+                };
+
+                for (let i = 0; i < 65; i++) {
+                    this.particles.push({
+                        type: 'dust',
+                        x: (Math.random() - 0.5) * 900,
+                        y: (Math.random() - 0.5) * 900,
+                        vx: (Math.random() - 0.5) * 14,
+                        vy: (Math.random() - 0.5) * 14,
+                        size: 1.5 + Math.random() * 2,
+                        life: 999999
+                    });
+                }
             }
 
-            resize() { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; }
+            rollChestItem() {
+                const r = Math.random() * 100;
+                if (r < 30) {
+                    return Math.random() < 0.55 ? ITEMS.bandage : ITEMS.coins_pack;
+                } else if (r < 55) {
+                    return Math.random() < 0.65 ? ITEMS.medkit : ITEMS.ammo_pack;
+                } else if (r < 75) {
+                    return Math.random() < 0.55 ? ITEMS.pistol : ITEMS.ball;
+                } else if (r < 91) {
+                    const epics = [ITEMS.revolver, ITEMS.kerambit, ITEMS.saber, ITEMS.pill_sprint];
+                    return epics[Math.floor(Math.random() * epics.length)];
+                } else {
+                    const legs = [ITEMS.shotgun, ITEMS.katana, ITEMS.pill_bhop];
+                    return legs[Math.floor(Math.random() * legs.length)];
+                }
+            }
 
-            setupEvents() {
-                window.addEventListener('resize', () => this.resize());
-                
-                document.getElementById('startBtn').addEventListener('click', () => {
+            createTraderStock() {
+                const base = [
+                    { item: ITEMS.bandage, price: 15 },
+                    { item: ITEMS.medkit, price: 32 },
+                    { item: ITEMS.ammo_pack, price: 22 }
+                ];
+                const specials = [
+                    { item: ITEMS.pistol, price: 50 },
+                    { item: ITEMS.ball, price: 45 },
+                    { item: ITEMS.revolver, price: 85 },
+                    { item: ITEMS.kerambit, price: 80 },
+                    { item: ITEMS.saber, price: 90 },
+                    { item: ITEMS.pill_sprint, price: 95 },
+                    { item: ITEMS.shotgun, price: 135 },
+                    { item: ITEMS.katana, price: 140 },
+                    { item: ITEMS.pill_bhop, price: 145 }
+                ];
+                specials.sort(() => Math.random() - 0.5);
+                return [...base, specials[0], specials[1]];
+            }
+
+            grantItem(item) {
+                if (item.category === 'coins') {
+                    this.player.coins += item.amount;
+                    this.audio.coin();
+                    this.showToast(`Получено +${item.amount} монет!`);
+                } else if (item.category === 'ammo') {
+                    this.player.ammo += item.amount;
+                    this.audio.coin();
+                    this.showToast(`Получено +${item.amount} патронов!`);
+                } else if (item.category === 'passive') {
+                    if (item.buff === 'bhop') {
+                        this.player.hasBhop = true;
+                        document.getElementById('badgeBhop').classList.remove('hidden');
+                        this.showToast('Навык БХОП открыт! Прыгайте на Пробел в движении!');
+                    } else if (item.buff === 'sprint') {
+                        this.player.hasSprintBuff = true;
+                        this.player.maxStamina = 150;
+                        this.player.stamina = 150;
+                        document.getElementById('badgeSprint').classList.remove('hidden');
+                        this.showToast('Адреналин: +50% скорость бега и выносливость!');
+                    }
+                    this.audio.heal();
+                } else {
+                    if (item.kind === 'gun') {
+                        this.player.ammo += 8;
+                    }
+                    let slot = this.inventory.findIndex(s => s === null);
+                    if (slot === -1) slot = this.activeSlot;
+                    this.inventory[slot] = item;
+                    this.activeSlot = slot;
+                    this.renderHotbar();
+                    this.audio.coin();
+                }
+                this.updateHUD();
+            }
+
+            renderHotbar() {
+                const container = document.getElementById('hotbarContainer');
+                container.innerHTML = '';
+                for (let i = 0; i < 9; i++) {
+                    const item = this.inventory[i];
+                    const active = i === this.activeSlot;
+                    const div = document.createElement('div');
+                    div.className = `hotbar-slot w-11 h-11 sm:w-12 sm:h-12 rounded-xl border-2 flex flex-col items-center justify-center relative cursor-pointer ${
+                        active ? 'active' : 'border-zinc-800 bg-zinc-900/90 hover:border-zinc-600'
+                    }`;
+                    div.innerHTML = `
+                        <span class="absolute top-0.5 left-1.5 text-[9px] font-mono text-zinc-500">${i + 1}</span>
+                        <span class="text-lg sm:text-xl">${item ? item.icon : ''}</span>
+                    `;
+                    div.addEventListener('click', () => {
+                        this.activeSlot = i;
+                        this.renderHotbar();
+                    });
+                    container.appendChild(div);
+                }
+            }
+
+            showToast(msg) {
+                const el = document.getElementById('toastBanner');
+                el.textContent = msg;
+                el.style.opacity = '1';
+                clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+            }
+
+            resizeCanvas() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+            }
+
+            togglePause() {
+                if (this.state === 'PLAYING') {
+                    this.state = 'PAUSED';
+                    this.pauseStartedAt = performance.now();
+                    this.mouse.down = false;
+                    document.getElementById('pauseModal').classList.remove('hidden');
+                    document.getElementById('pauseModal').classList.add('flex');
+                } else if (this.state === 'PAUSED') {
+                    this.pauseAccumulated += performance.now() - this.pauseStartedAt;
+                    this.state = 'PLAYING';
+                    document.getElementById('pauseModal').classList.add('hidden');
+                    document.getElementById('pauseModal').classList.remove('flex');
+                }
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => this.resizeCanvas());
+
+                document.getElementById('startGameBtn').addEventListener('click', () => {
                     this.audio.init();
-                    document.getElementById('startScreen').classList.add('hidden');
-                    document.getElementById('hud').classList.remove('hidden');
+                    document.getElementById('introScreen').classList.add('hidden');
+                    document.getElementById('hudOverlay').classList.remove('hidden');
+                    this.state = 'PLAYING';
+                    this.startTime = performance.now();
+                });
+
+                document.getElementById('pauseBtn').addEventListener('click', () => {
+                    this.togglePause();
+                });
+
+                document.getElementById('resumeGameBtn').addEventListener('click', () => {
+                    if (this.state === 'PAUSED') this.togglePause();
+                });
+
+                document.getElementById('restartFromPauseBtn').addEventListener('click', () => {
+                    window.location.reload();
+                });
+
+                document.getElementById('soundToggleBtn').addEventListener('click', () => {
+                    const muted = this.audio.toggleMute();
+                    document.getElementById('soundToggleBtn').textContent = muted ? '🔇 ВЫКЛ' : '🔊 ЗВУК';
+                });
+
+                document.getElementById('claimLootBtn').addEventListener('click', () => {
+                    if (this.pendingLoot) {
+                        this.grantItem(this.pendingLoot);
+                        this.pendingLoot = null;
+                    }
+                    document.getElementById('lootModal').classList.add('hidden');
+                    document.getElementById('lootModal').classList.remove('flex');
                     this.state = 'PLAYING';
                 });
 
-                document.getElementById('pauseBtn').addEventListener('click', () => this.togglePause());
-                document.getElementById('resumeBtn').addEventListener('click', () => this.togglePause());
-                document.getElementById('restartBtn').addEventListener('click', () => window.location.reload());
-                document.getElementById('restartDeathBtn').addEventListener('click', () => window.location.reload());
-                
-                document.getElementById('nextLevelBtn').addEventListener('click', () => {
-                    document.getElementById('transitionScreen').classList.add('hidden');
-                    document.getElementById('hud').classList.remove('hidden');
-                    this.level++;
-                    this.generateLevel(this.level);
+                document.getElementById('closeTraderBtn').addEventListener('click', () => {
+                    document.getElementById('traderModal').classList.add('hidden');
+                    document.getElementById('traderModal').classList.remove('flex');
                     this.state = 'PLAYING';
+                });
+
+                document.getElementById('restartBtn').addEventListener('click', () => {
+                    window.location.reload();
                 });
 
                 window.addEventListener('mousemove', (e) => {
-                    this.mouse.x = e.clientX;
-                    this.mouse.y = e.clientY;
+                    this.mouse.screenX = e.clientX;
+                    this.mouse.screenY = e.clientY;
                 });
 
                 window.addEventListener('mousedown', (e) => {
-                    if (this.state !== 'PLAYING' || e.target.closest('button')) return;
-                    if (e.button === 0) { this.mouse.down = true; this.attack(); }
+                    if (this.state !== 'PLAYING') return;
+                    if (e.target.closest('button') || e.target.closest('.hotbar-slot')) return;
+                    if (e.button === 0) {
+                        this.mouse.down = true;
+                        this.performPrimaryAction();
+                    }
                 });
 
                 window.addEventListener('mouseup', (e) => {
@@ -197,370 +1167,2272 @@
 
                 window.addEventListener('wheel', (e) => {
                     if (this.state !== 'PLAYING') return;
-                    this.slot = (this.slot + (e.deltaY > 0 ? 1 : -1) + 9) % 9;
+                    const dir = e.deltaY > 0 ? 1 : -1;
+                    this.activeSlot = (this.activeSlot + dir + 9) % 9;
                     this.renderHotbar();
                 });
 
                 window.addEventListener('keydown', (e) => {
                     this.keys[e.code] = true;
-                    if (e.code === 'KeyF') this.player.flashlightOn = !this.player.flashlightOn;
-                    if (e.code === 'KeyE') this.interact();
-                    if (e.code === 'Escape') this.togglePause();
-                    if (e.code.startsWith('Digit')) {
-                        const n = parseInt(e.code.replace('Digit', '')) - 1;
-                        if (n >= 0 && n < 9) { this.slot = n; this.renderHotbar(); }
+
+                    if (e.code === 'Escape' || e.code === 'KeyP') {
+                        if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+                            e.preventDefault();
+                            this.togglePause();
+                            return;
+                        }
+                    }
+
+                    if (this.state === 'PLAYING') {
+                        if (e.code === 'KeyF') {
+                            this.player.flashlightOn = !this.player.flashlightOn;
+                            this.audio.flashlight();
+                            document.getElementById('flashlightHudState').textContent = this.player.flashlightOn ? 'ВКЛ' : 'ВЫКЛ';
+                        }
+                        if (e.code === 'KeyE') {
+                            this.interact();
+                        }
+                        if (e.code === 'KeyQ' || e.code === 'KeyH') {
+                            this.quickHeal();
+                        }
+                        if (e.code === 'Space') {
+                            e.preventDefault();
+                            this.jump();
+                        }
+                        if (e.code.startsWith('Digit')) {
+                            const n = parseInt(e.code.replace('Digit', ''), 10);
+                            if (n >= 1 && n <= 9) {
+                                this.activeSlot = n - 1;
+                                this.renderHotbar();
+                            }
+                        }
+                    } else if (this.state === 'MODAL' && (e.code === 'KeyE' || e.code === 'Escape')) {
+                        if (!document.getElementById('traderModal').classList.contains('hidden')) {
+                            document.getElementById('closeTraderBtn').click();
+                        }
                     }
                 });
 
-                window.addEventListener('keyup', (e) => this.keys[e.code] = false);
+                window.addEventListener('keyup', (e) => {
+                    this.keys[e.code] = false;
+                });
             }
 
-            togglePause() {
-                if (this.state === 'PLAYING') {
-                    this.state = 'PAUSED';
-                    document.getElementById('pauseScreen').classList.remove('hidden');
-                } else if (this.state === 'PAUSED') {
-                    this.state = 'PLAYING';
-                    document.getElementById('pauseScreen').classList.add('hidden');
-                }
-            }
-
-            renderHotbar() {
-                const container = document.getElementById('hotbar');
-                container.innerHTML = '';
-                for (let i = 0; i < 9; i++) {
-                    const item = this.inv[i];
-                    const active = i === this.slot;
-                    const div = document.createElement('div');
-                    div.className = `w-12 h-12 rounded-xl border-2 flex items-center justify-center text-xl cursor-pointer ${active ? 'border-rose-500 bg-rose-500/20' : 'border-zinc-700 bg-zinc-900/80'}`;
-                    div.innerHTML = item ? item.icon : '';
-                    div.onclick = () => { this.slot = i; this.renderHotbar(); };
-                    container.appendChild(div);
-                }
-            }
-
-            updateHUD() {
-                document.getElementById('hpText').textContent = `${Math.ceil(this.player.hp)}/${this.player.maxHp}`;
-                document.getElementById('hpBar').style.width = `${(this.player.hp / this.player.maxHp) * 100}%`;
-                document.getElementById('coinsText').textContent = this.player.coins;
-                document.getElementById('ammoText').textContent = this.player.ammo;
-                document.getElementById('killsText').textContent = this.player.kills;
-
-                const qTitle = document.getElementById('questTitle');
-                const qSub = document.getElementById('questSub');
-                if (this.level === 1) {
-                    if (this.bridgeRepaired) { qTitle.textContent = 'ЦЕЛЬ: СЕСТЬ В МАШИНУ'; qSub.textContent = 'Бегите к машине!'; }
-                    else { qTitle.textContent = 'ЦЕЛЬ: ПОЧИНИТЬ МОСТ'; qSub.textContent = `Срублено деревьев: ${this.treesChopped}/5`; }
-                } else if (this.level === 2) {
-                    if (this.gateOpen) { qTitle.textContent = 'ЦЕЛЬ: ПРОЙТИ В ВОРОТА'; qSub.textContent = 'Идите к воротам!'; }
-                    else { qTitle.textContent = 'ЦЕЛЬ: НАЙТИ КАНИСТРЫ'; qSub.textContent = `Собрано: ${this.gasCans}/3`; }
-                }
-            }
-
-            generateLevel(lvl) {
-                this.enemies = []; this.bullets = []; this.trees = []; this.cabins = []; this.traders = [];
-                this.player.x = 0; this.player.y = 0;
-                this.player.ammo = 30; this.gasCans = 0; this.bridgeRepaired = false; this.gateOpen = false;
-                this.treesChopped = 0;
-
-                if (lvl === 1) {
-                    for (let i = 0; i < 100; i++) {
-                        this.trees.push({ x: (Math.random() - 0.5) * 1500, y: -Math.random() * 8000, r: 30 + Math.random() * 20, choppable: i < 5, fallen: false });
+            jump() {
+                const p = this.player;
+                if (p.z > 0.1) return;
+                p.vz = 260;
+                if (p.hasBhop) {
+                    const speed = Math.hypot(p.vx, p.vy);
+                    if (speed > 140) {
+                        p.bhopSpeedBonus = Math.min(340, p.bhopSpeedBonus + 65);
                     }
-                    this.cabins.push({ x: -300, y: -2000, w: 200, h: 150 });
-                    this.cabins.push({ x: 300, y: -4000, w: 200, h: 150 });
-                    this.escapeCar = { x: 0, y: -9500 };
-                } else if (lvl === 2) {
-                    for (let i = 0; i < 80; i++) {
-                        this.trees.push({ x: (Math.random() - 0.5) * 1500, y: -Math.random() * 8000, r: 30 + Math.random() * 20, choppable: false, fallen: false });
-                    }
-                    this.cabins.push({ x: -400, y: -2000, w: 250, h: 180, hasGas: true });
-                    this.cabins.push({ x: 400, y: -5000, w: 250, h: 180, hasGas: true });
-                    this.cabins.push({ x: -400, y: -7000, w: 250, h: 180, hasGas: true });
-                    this.generator = { x: 0, y: -9200 };
-                    this.exitGate = { x: 0, y: -9800 };
-                } else if (lvl === 3) {
-                    this.cabins.push({ x: 0, y: -5000, w: 400, h: 300 });
-                    this.exitGate = { x: 0, y: -9800 };
                 }
+            }
 
+            quickHeal() {
+                if (this.player.hp >= this.player.maxHp) {
+                    this.showToast('Здоровье уже полное!');
+                    return;
+                }
+                const idx = this.inventory.findIndex(it => it && it.category === 'consumable');
+                if (idx === -1) {
+                    this.showToast('Нет бинтов или аптечек!');
+                    return;
+                }
+                const item = this.inventory[idx];
+                this.player.hp = Math.min(this.player.maxHp, this.player.hp + item.heal);
+                this.inventory[idx] = null;
+                this.audio.heal();
+                this.showToast(`Использовано: ${item.name} (+${item.heal} HP)`);
+                this.renderHotbar();
                 this.updateHUD();
             }
 
-            spawnEnemy() {
-                if (this.enemies.length > 15) return;
-                const isMonster = Math.random() < 0.5;
-                const angle = Math.random() * Math.PI * 2;
-                const dist = 600 + Math.random() * 200;
-                
-                this.enemies.push({
-                    x: this.player.x + Math.cos(angle) * dist,
-                    y: this.player.y + Math.sin(angle) * dist,
-                    hp: isMonster ? 100 : 60,
-                    maxHp: isMonster ? 100 : 60,
-                    speed: isMonster ? 150 : 200,
-                    damage: isMonster ? 25 : 15,
-                    radius: isMonster ? 25 : 18,
-                    isMonster,
-                    attackCd: 0
-                });
-            }
-
-            attack() {
+            performPrimaryAction() {
                 const p = this.player;
                 if (p.attackCd > 0) return;
-                const item = this.inv[this.slot];
+                const item = this.inventory[this.activeSlot];
                 if (!item) return;
+
+                if (item.category === 'consumable') {
+                    if (p.hp >= p.maxHp) {
+                        this.showToast('Здоровье уже полное!');
+                        return;
+                    }
+                    p.hp = Math.min(p.maxHp, p.hp + item.heal);
+                    this.inventory[this.activeSlot] = null;
+                    this.activeSlot = 0;
+                    this.audio.heal();
+                    this.showToast(`Восстановлено +${item.heal} HP!`);
+                    this.renderHotbar();
+                    this.updateHUD();
+                    return;
+                }
 
                 p.attackCd = item.cooldown;
 
-                if (item.kind === 'gun') {
-                    if (p.ammo < item.ammoCost) return;
+                if (item.kind === 'melee' || item.kind === 'axe') {
+                    p.swingTimer = item.cooldown * 0.85;
+                    p.swingDuration = p.swingTimer;
+                    p.swingHitDone = false;
+                    this.audio.slash(item.id === 'katana' || item.id === 'saber' || item.id === 'axe');
+
+                    this.slashEffects.push({
+                        x: p.x,
+                        y: p.y,
+                        angle: p.angle,
+                        range: item.range,
+                        arc: item.arc,
+                        color: item.id === 'katana' ? '#f43f5e' : (item.id === 'kerambit' ? '#c084fc' : '#38bdf8'),
+                        life: 0.18,
+                        maxLife: 0.18
+                    });
+                } else if (item.kind === 'gun') {
+                    if (p.ammo < item.ammoCost) {
+                        this.showToast('Недостаточно патронов!');
+                        this.audio.flashlight();
+                        return;
+                    }
                     p.ammo -= item.ammoCost;
-                    this.audio.shot();
-                    this.camera.shake = 5;
-                    const pellets = item.pellets || 1;
-                    for (let i = 0; i < pellets; i++) {
-                        const a = p.angle + (Math.random() - 0.5) * (item.spread || 0);
-                        this.bullets.push({ x: p.x, y: p.y, vx: Math.cos(a) * 1500, vy: Math.sin(a) * 1500, life: 0.5, damage: item.damage });
+                    this.updateHUD();
+
+                    p.recoil = item.id === 'shotgun' ? 16 : 9;
+                    p.muzzleFlash = 0.065;
+                    if (item.id === 'pistol') this.audio.pistol();
+                    if (item.id === 'revolver') this.audio.revolver();
+                    if (item.id === 'shotgun') {
+                        this.audio.shotgun();
+                        this.camera.shake = 16;
+                    } else {
+                        this.camera.shake = 5;
                     }
-                } else if (item.kind === 'melee' || item.kind === 'axe') {
-                    p.swing = 0.2;
-                    this.audio.hit();
-                    for (let i = this.enemies.length - 1; i >= 0; i--) {
-                        const e = this.enemies[i];
-                        const dx = e.x - p.x; const dy = e.y - p.y;
+
+                    const shellCount = item.id === 'shotgun' ? 2 : 1;
+                    for (let s = 0; s < shellCount; s++) {
+                        const perp = p.angle + Math.PI / 2 + (Math.random() - 0.5) * 0.4;
+                        this.shells.push({
+                            x: p.x + Math.cos(p.angle) * 26,
+                            y: p.y + Math.sin(p.angle) * 26,
+                            vx: Math.cos(perp) * (75 + Math.random() * 45),
+                            vy: Math.sin(perp) * (75 + Math.random() * 45),
+                            rot: Math.random() * Math.PI,
+                            vrot: (Math.random() - 0.5) * 18,
+                            isRed: item.id === 'shotgun',
+                            life: 2.5
+                        });
+                    }
+
+                    const muzzleX = p.x + Math.cos(p.angle) * 38;
+                    const muzzleY = p.y + Math.sin(p.angle) * 38;
+
+                    for (let i = 0; i < item.pellets; i++) {
+                        const a = p.angle + (Math.random() - 0.5) * item.spread;
+                        const spd = item.id === 'shotgun' ? (980 + Math.random() * 180) : 1250;
+                        this.bullets.push({
+                            x: muzzleX,
+                            y: muzzleY,
+                            vx: Math.cos(a) * spd,
+                            vy: Math.sin(a) * spd,
+                            damage: item.damage,
+                            weaponId: item.id,
+                            isShotgun: item.id === 'shotgun',
+                            life: item.id === 'shotgun' ? 0.34 : 0.65
+                        });
+                    }
+                } else if (item.kind === 'ball') {
+                    p.swingTimer = 0.22;
+                    p.swingDuration = 0.22;
+                    this.audio.throwBall();
+
+                    this.balls.push({
+                        x: p.x + Math.cos(p.angle) * 32,
+                        y: p.y + Math.sin(p.angle) * 32,
+                        vx: Math.cos(p.angle) * 640,
+                        vy: Math.sin(p.angle) * 640,
+                        bounces: 5,
+                        life: 3.0
+                    });
+                }
+            }
+
+            resolveMeleeHit() {
+                const p = this.player;
+                const item = this.inventory[this.activeSlot];
+                if (!item) return;
+
+                if (item.kind === 'axe') {
+                    for (const tree of this.trees) {
+                        if (!tree.choppable || tree.fallen) continue;
+                        const dx = tree.x - p.x;
+                        const dy = tree.y - p.y;
                         const dist = Math.hypot(dx, dy);
-                        const diff = Math.abs(Math.atan2(dy, dx) - p.angle);
-                        if (dist < item.range + e.radius && diff < 1.0) {
-                            e.hp -= item.damage;
-                            if (e.hp <= 0) { this.enemies.splice(i, 1); p.kills++; this.updateHUD(); }
-                        }
-                    }
-                    // Рубим деревья
-                    if (item.kind === 'axe') {
-                        for (const t of this.trees) {
-                            if (t.choppable && !t.fallen && Math.hypot(t.x - p.x, t.y - p.y) < 80) {
-                                t.fallen = true; this.treesChopped++;
-                                if (this.treesChopped >= 5) this.bridgeRepaired = true;
+                        const diffAngle = Math.abs(this.normalizeAngle(Math.atan2(dy, dx) - p.angle));
+
+                        if (dist <= item.range + tree.trunkRadius && diffAngle <= 0.85) {
+                            tree.hp--;
+                            this.audio.chop();
+                            this.camera.shake = 7;
+                            this.spawnParticles(tree.x, tree.y, '#d97706', 12, 160);
+
+                            if (tree.hp <= 0) {
+                                tree.fallen = true;
+                                this.treesChopped++;
+                                this.audio.treeFall();
+                                this.camera.shake = 12;
+                                this.showToast(`Дерево срублено! (${this.treesChopped} / ${this.treesNeeded})`);
+
+                                if (this.treesChopped >= this.treesNeeded && !this.bridgeRepaired) {
+                                    this.bridgeRepaired = true;
+                                    this.audio.heal();
+                                    this.showToast('МОСТ ПОЧИНЕН! Бегите по мосту к машине!');
+                                }
                                 this.updateHUD();
                             }
+                            return;
                         }
                     }
                 }
+
+                let hitAny = false;
+                for (let i = this.enemies.length - 1; i >= 0; i--) {
+                    const en = this.enemies[i];
+                    const dx = en.x - p.x;
+                    const dy = en.y - p.y;
+                    const dist = Math.hypot(dx, dy);
+                    const diffAngle = Math.abs(this.normalizeAngle(Math.atan2(dy, dx) - p.angle));
+
+                    if (dist <= item.range + en.radius && diffAngle <= item.arc * 0.65) {
+                        const isCrit = item.id === 'katana' && Math.random() < 0.35;
+                        const dmg = isCrit ? item.damage * 1.5 : item.damage;
+                        this.hurtEnemy(i, dmg, p.angle, item.id, false);
+                        hitAny = true;
+                        if (!item.cleave) break;
+                    }
+                }
+
+                if (hitAny) {
+                    this.audio.gore();
+                    this.camera.shake = item.id === 'katana' ? 9 : 4;
+                }
+            }
+
+            normalizeAngle(a) {
+                while (a > Math.PI) a -= Math.PI * 2;
+                while (a < -Math.PI) a += Math.PI * 2;
+                return a;
             }
 
             interact() {
-                const p = this.player;
-                for (const c of this.cabins) {
-                    if (Math.hypot(p.x - c.x, p.y - c.y) < 100) {
-                        if (c.hasGas && this.gasCans < 3) {
-                            this.gasCans++; this.audio.pickup(); c.hasGas = false;
-                            this.updateHUD();
-                        }
-                    }
-                }
-                if (this.level === 1 && this.bridgeRepaired && Math.hypot(p.x - this.escapeCar.x, p.y - this.escapeCar.y) < 100) {
-                    this.nextLevel();
-                }
-                if (this.level === 2) {
-                    if (this.gasCans >= 3 && Math.hypot(p.x - this.generator.x, p.y - this.generator.y) < 100) {
-                        this.gateOpen = true; this.audio.pickup();
-                    }
-                    if (this.gateOpen && Math.hypot(p.x - this.exitGate.x, p.y - this.exitGate.y) < 100) {
-                        this.nextLevel();
-                    }
-                }
-                if (this.level === 3 && Math.hypot(p.x - this.exitGate.x, p.y - this.exitGate.y) < 100) {
-                    this.state = 'MENU';
-                    document.getElementById('deathScreen').classList.remove('hidden');
-                    document.querySelector('#deathScreen h2').textContent = 'ВЫ ВЫЖИЛИ!';
+                if (!this.nearbyInteract) return;
+                const act = this.nearbyInteract;
+
+                if (act.type === 'chest') {
+                    act.data.opened = true;
+                    this.audio.chest();
+                    const loot = this.rollChestItem();
+                    this.openLootCard(loot);
+                } else if (act.type === 'trader') {
+                    this.openTraderDialog(act.data);
+                } else if (act.type === 'axe') {
+                    this.axeItem.collected = true;
+                    this.hasAxe = true;
+                    this.grantItem(ITEMS.axe);
+                    this.showToast('Топор подобран! Срубите 5 подсвеченных деревьев у моста!');
+                    this.updateHUD();
+                } else if (act.type === 'car') {
+                    this.audio.carStart();
+                    this.finishGame(true);
                 }
             }
 
-            nextLevel() {
-                this.state = 'TRANSITION';
-                document.getElementById('hud').classList.add('hidden');
-                document.getElementById('transitionScreen').classList.remove('hidden');
-                document.getElementById('transitionTitle').textContent = `УРОВЕНЬ ${this.level + 1}`;
-                if (this.level === 1) document.getElementById('transitionDesc').textContent = 'Болотная лесопилка';
-                else document.getElementById('transitionDesc').textContent = 'Белая лаборатория';
+            openLootCard(item) {
+                this.pendingLoot = item;
+                this.state = 'MODAL';
+                this.mouse.down = false;
+
+                const card = document.getElementById('lootCard');
+                card.className = `max-w-md w-full bg-zinc-900 border-4 rounded-2xl p-6 text-center rarity-${item.rarity}`;
+
+                const badge = document.getElementById('lootRarityBadge');
+                badge.textContent = item.rarityName;
+                const colors = {
+                    common: 'bg-zinc-700 text-zinc-200',
+                    uncommon: 'bg-emerald-500/25 text-emerald-300 border border-emerald-500',
+                    rare: 'bg-blue-500/25 text-blue-300 border border-blue-500',
+                    epic: 'bg-purple-500/25 text-purple-300 border border-purple-500',
+                    legendary: 'bg-yellow-500/25 text-yellow-300 border border-yellow-400'
+                };
+                badge.className = `inline-block px-3.5 py-1 rounded-full text-[10px] font-pixel uppercase tracking-wider mb-3 ${colors[item.rarity]}`;
+
+                document.getElementById('lootIcon').textContent = item.icon;
+                document.getElementById('lootTitle').textContent = item.name;
+                document.getElementById('lootDesc').textContent = item.desc;
+                document.getElementById('lootStats').textContent = item.stats;
+
+                const modal = document.getElementById('lootModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            openTraderDialog(trader) {
+                this.state = 'MODAL';
+                this.mouse.down = false;
+                document.getElementById('traderCoinsDisplay').textContent = this.player.coins;
+
+                const list = document.getElementById('traderStockList');
+                list.innerHTML = '';
+
+                trader.stock.forEach((offer) => {
+                    const canBuy = !offer.sold && this.player.coins >= offer.price;
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between bg-zinc-950/90 border border-zinc-800 p-3 rounded-xl';
+                    row.innerHTML = `
+                        <div class="flex items-center gap-3">
+                            <span class="text-2xl">${offer.item.icon}</span>
+                            <div>
+                                <div class="text-sm font-bold text-white">${offer.item.name}</div>
+                                <div class="text-[11px] text-zinc-400">${offer.item.stats}</div>
+                            </div>
+                        </div>
+                        <button class="px-3.5 py-2 rounded-lg font-pixel text-[10px] cursor-pointer transition ${
+                            offer.sold
+                                ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+                                : canBuy
+                                    ? 'bg-amber-400 hover:bg-amber-300 text-zinc-950 font-bold'
+                                    : 'bg-zinc-800 text-rose-400 opacity-75 cursor-not-allowed'
+                        }">
+                            ${offer.sold ? 'КУПЛЕНО' : `🪙 ${offer.price}`}
+                        </button>
+                    `;
+
+                    row.querySelector('button').addEventListener('click', () => {
+                        if (offer.sold || this.player.coins < offer.price) return;
+                        this.player.coins -= offer.price;
+                        offer.sold = true;
+                        this.grantItem(offer.item);
+                        this.openTraderDialog(trader);
+                    });
+
+                    list.appendChild(row);
+                });
+
+                const modal = document.getElementById('traderModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            spawnEnemy(customDist = null) {
+                if (this.player.y < this.bridgeY + 120) return;
+
+                const isMonster = Math.random() < 0.33;
+                const angle = Math.random() * Math.PI * 2;
+                const dist = customDist !== null ? customDist : (520 + Math.random() * 220);
+
+                const ex = Math.max(-this.worldWidth / 2 + 80, Math.min(this.worldWidth / 2 - 80, this.player.x + Math.cos(angle) * dist));
+                const ey = Math.max(this.bridgeY + 150, Math.min(200, this.player.y + Math.sin(angle) * dist));
+
+                this.enemies.push({
+                    x: ex,
+                    y: ey,
+                    vx: 0,
+                    vy: 0,
+                    angle: 0,
+                    isMonster,
+                    hp: isMonster ? 145 : 75,
+                    maxHp: isMonster ? 145 : 75,
+                    damage: isMonster ? 25 : 17,
+                    speed: isMonster ? 162 : 228,
+                    radius: isMonster ? 25 : 18,
+                    attackCd: 0,
+                    stunTimer: 0,
+                    runCycle: Math.random() * 10
+                });
+            }
+
+            explodeBarrel(barrel) {
+                if (barrel.exploded) return;
+                barrel.exploded = true;
+                this.audio.explosion();
+                this.camera.shake = 22;
+
+                this.spawnParticles(barrel.x, barrel.y, '#f97316', 36, 420);
+                this.spawnParticles(barrel.x, barrel.y, '#fef08a', 20, 320);
+                this.spawnParticles(barrel.x, barrel.y, '#27272a', 18, 240);
+
+                this.groundDetails.push({
+                    x: barrel.x,
+                    y: barrel.y,
+                    type: 'scorch',
+                    size: 58,
+                    rot: Math.random() * Math.PI * 2,
+                    shade: 1
+                });
+
+                const blastRadius = 175;
+                for (let i = this.enemies.length - 1; i >= 0; i--) {
+                    const en = this.enemies[i];
+                    const dx = en.x - barrel.x;
+                    const dy = en.y - barrel.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d <= blastRadius) {
+                        const ang = Math.atan2(dy, dx);
+                        en.vx += Math.cos(ang) * 480;
+                        en.vy += Math.sin(ang) * 480;
+                        this.hurtEnemy(i, 160, ang, 'explosion', true);
+                    }
+                }
+            }
+
+            getWeaponGoreTier(weaponId, isExplosion = false) {
+                if (isExplosion) return 4;
+                if (weaponId === 'shotgun') return 3;
+                if (weaponId === 'katana' || weaponId === 'saber') return 2;
+                if (weaponId === 'revolver') return 2;
+                return 0;
+            }
+
+            spawnGoreChunks(enemy, hitAngle, tier) {
+                if (tier <= 0) return;
+
+                const countsByTier = { 1: 4, 2: 7, 3: 11, 4: 15 };
+                const count = countsByTier[tier] || 4;
+                const speedBase = 160 + tier * 75;
+                const palette = enemy.isMonster
+                    ? ['#4c0519', '#9f1239', '#e11d48', '#fecdd3']
+                    : ['#3f3f46', '#7f1d1d', '#dc2626', '#fca5a5'];
+
+                for (let i = 0; i < count; i++) {
+                    const spread = (Math.random() - 0.5) * (1.1 + tier * 0.25);
+                    const spd = speedBase * (0.65 + Math.random() * 0.75);
+                    const kindRoll = Math.random();
+                    const chunkType = kindRoll < 0.35 ? 'limb' : (kindRoll < 0.7 ? 'flesh' : 'scrap');
+
+                    this.goreChunks.push({
+                        x: enemy.x + (Math.random() - 0.5) * 10,
+                        y: enemy.y + (Math.random() - 0.5) * 10,
+                        vx: Math.cos(hitAngle + spread) * spd,
+                        vy: Math.sin(hitAngle + spread) * spd,
+                        rot: Math.random() * Math.PI * 2,
+                        vrot: (Math.random() - 0.5) * (12 + tier * 4),
+                        length: chunkType === 'limb' ? (12 + Math.random() * 9) : (7 + Math.random() * 6),
+                        width: chunkType === 'limb' ? (4.5 + Math.random() * 2.5) : (5 + Math.random() * 4),
+                        color: palette[Math.floor(Math.random() * palette.length)],
+                        trailTimer: 0,
+                        life: 16 + Math.random() * 10
+                    });
+                }
+                if (this.goreChunks.length > 260) {
+                    this.goreChunks.splice(0, this.goreChunks.length - 260);
+                }
+            }
+
+            hurtEnemy(idx, damage, hitAngle, weaponId = 'knife', isExplosion = false) {
+                const en = this.enemies[idx];
+                if (!en) return;
+
+                const tier = this.getWeaponGoreTier(weaponId, isExplosion);
+                en.hp -= damage;
+                en.vx += Math.cos(hitAngle) * (140 + tier * 70);
+                en.vy += Math.sin(hitAngle) * (140 + tier * 70);
+
+                const hitSprayCount = tier === 0 ? 8 : (16 + tier * 10);
+                this.spawnBloodSpray(en.x, en.y, hitAngle, hitSprayCount);
+
+                if (en.hp <= 0) {
+                    this.audio.ripKill();
+                    const killSprayCount = tier === 0 ? 18 : (42 + tier * 18);
+                    this.spawnBloodSpray(en.x, en.y, hitAngle, killSprayCount);
+                    this.spawnGoreChunks(en, hitAngle, tier);
+
+                    const poolMult = tier === 0 ? 1.45 : (1.9 + tier * 0.35);
+                    const baseR = (en.isMonster ? 26 : 17) + Math.random() * 8;
+                    this.bloodPools.push({
+                        x: en.x,
+                        y: en.y,
+                        radius: baseR * (0.85 + tier * 0.12),
+                        maxRadius: baseR * poolMult,
+                        spreadSpeed: 7.5 + tier * 3.0,
+                        blobs: Array.from({ length: 8 + tier * 2 }, () => {
+                            const a = Math.random() * Math.PI * 2;
+                            const dist = Math.random() * (14 + tier * 5);
+                            return {
+                                ox: Math.cos(a) * dist,
+                                oy: Math.sin(a) * dist,
+                                dx: Math.cos(a),
+                                dy: Math.sin(a),
+                                r: 6 + Math.random() * 10,
+                                maxR: 13 + tier * 3 + Math.random() * 10
+                            };
+                        })
+                    });
+                    if (this.bloodPools.length > 105) this.bloodPools.shift();
+
+                    const coinsCount = en.isMonster ? (28 + Math.floor(Math.random() * 15)) : (12 + Math.floor(Math.random() * 9));
+                    this.coinsDrops.push({
+                        x: en.x,
+                        y: en.y,
+                        amount: coinsCount,
+                        bob: Math.random() * 6
+                    });
+
+                    this.enemies.splice(idx, 1);
+                    this.player.kills++;
+                    this.updateHUD();
+                }
+            }
+
+            spawnBloodSpray(x, y, dirAngle, count) {
+                const shades = ['#e11d48', '#dc2626', '#991b1b', '#ef4444', '#7f1d1d'];
+                for (let i = 0; i < count; i++) {
+                    const spread = (Math.random() - 0.5) * 1.55;
+                    const spd = 110 + Math.random() * 380;
+                    this.particles.push({
+                        type: 'blood',
+                        x, y,
+                        vx: Math.cos(dirAngle + spread) * spd,
+                        vy: Math.sin(dirAngle + spread) * spd,
+                        size: 4 + Math.floor(Math.random() * 5),
+                        color: shades[Math.floor(Math.random() * shades.length)],
+                        life: 0.28 + Math.random() * 0.35
+                    });
+                }
+            }
+
+            spawnParticles(x, y, color, count, maxSpeed) {
+                for (let i = 0; i < count; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const spd = 40 + Math.random() * maxSpeed;
+                    this.particles.push({
+                        type: 'spark',
+                        x, y,
+                        vx: Math.cos(a) * spd,
+                        vy: Math.sin(a) * spd,
+                        size: 3 + Math.random() * 4,
+                        color,
+                        life: 0.35 + Math.random() * 0.3
+                    });
+                }
+            }
+
+            updateDoorsAndCabinCollisions(entity, isPlayer, dt) {
+                for (const cab of this.cabins) {
+                    const halfW = cab.w / 2;
+                    const halfH = cab.h / 2;
+                    const wallThick = 14;
+                    const doorTopY = cab.y - 34;
+                    const doorBotY = cab.y + 34;
+
+                    if (isPlayer && cab.doorCreakCd > 0) {
+                        cab.doorCreakCd -= dt;
+                    }
+
+                    const doorX = cab.doorSide === 'left' ? cab.x - halfW + wallThick / 2 : cab.x + halfW - wallThick / 2;
+                    const nearDoor = Math.abs(entity.x - doorX) < entity.radius + 18 &&
+                                     entity.y > doorTopY - 8 && entity.y < doorBotY + 8;
+
+                    if (isPlayer && nearDoor) {
+                        const pushSign = cab.doorSide === 'left'
+                            ? (entity.x < doorX ? 1.35 : -1.35)
+                            : (entity.x > doorX ? -1.35 : 1.35);
+                        if (Math.abs(cab.doorTargetAngle) < 0.2 && cab.doorCreakCd <= 0) {
+                            this.audio.doorCreak();
+                            cab.doorCreakCd = 0.65;
+                        }
+                        cab.doorTargetAngle = pushSign;
+                    } else if (isPlayer) {
+                        cab.doorTargetAngle *= Math.pow(0.08, dt);
+                        if (Math.abs(cab.doorTargetAngle) < 0.02) cab.doorTargetAngle = 0;
+                    }
+
+                    if (isPlayer) {
+                        cab.doorAngle += (cab.doorTargetAngle - cab.doorAngle) * Math.min(1, 10 * dt);
+                    }
+
+                    const walls = [
+                        { x1: cab.x - halfW, y1: cab.y - halfH, x2: cab.x + halfW, y2: cab.y - halfH + wallThick },
+                        { x1: cab.x - halfW, y1: cab.y + halfH - wallThick, x2: cab.x + halfW, y2: cab.y + halfH },
+                        ...cab.innerWalls
+                    ];
+
+                    if (cab.doorSide === 'left') {
+                        walls.push({ x1: cab.x + halfW - wallThick, y1: cab.y - halfH, x2: cab.x + halfW, y2: cab.y + halfH });
+                        walls.push({ x1: cab.x - halfW, y1: cab.y - halfH, x2: cab.x - halfW + wallThick, y2: doorTopY });
+                        walls.push({ x1: cab.x - halfW, y1: doorBotY, x2: cab.x - halfW + wallThick, y2: cab.y + halfH });
+                    } else {
+                        walls.push({ x1: cab.x - halfW, y1: cab.y - halfH, x2: cab.x - halfW + wallThick, y2: cab.y + halfH });
+                        walls.push({ x1: cab.x + halfW - wallThick, y1: cab.y - halfH, x2: cab.x + halfW, y2: doorTopY });
+                        walls.push({ x1: cab.x + halfW - wallThick, y1: doorBotY, x2: cab.x + halfW, y2: cab.y + halfH });
+                    }
+
+                    if (!isPlayer && Math.abs(cab.doorAngle) < 0.35) {
+                        walls.push({
+                            x1: doorX - 8,
+                            y1: doorTopY,
+                            x2: doorX + 8,
+                            y2: doorBotY
+                        });
+                    }
+
+                    for (const w of walls) {
+                        const closestX = Math.max(w.x1, Math.min(entity.x, w.x2));
+                        const closestY = Math.max(w.y1, Math.min(entity.y, w.y2));
+                        const dx = entity.x - closestX;
+                        const dy = entity.y - closestY;
+                        const distSq = dx * dx + dy * dy;
+
+                        if (distSq < entity.radius * entity.radius) {
+                            const dist = Math.sqrt(distSq) || 0.001;
+                            const overlap = entity.radius - dist;
+                            entity.x += (dx / dist) * overlap;
+                            entity.y += (dy / dist) * overlap;
+                        }
+                    }
+                }
             }
 
             update(dt) {
                 if (this.state !== 'PLAYING') return;
-                const p = this.player;
-                
-                if (p.attackCd > 0) p.attackCd -= dt;
-                if (p.swing > 0) p.swing -= dt;
-                if (this.camera.shake > 0) this.camera.shake -= dt * 50;
 
-                // Движение
+                this.elapsedSec = Math.floor((performance.now() - this.startTime - this.pauseAccumulated) / 1000);
+                const p = this.player;
+                if (p.invuln > 0) p.invuln -= dt;
+                if (p.attackCd > 0) p.attackCd -= dt;
+                if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt * 55);
+                if (p.muzzleFlash > 0) p.muzzleFlash = Math.max(0, p.muzzleFlash - dt);
+                if (this.camera.shake > 0) this.camera.shake = Math.max(0, this.camera.shake - dt * 55);
+
+                if (this.mouse.down && p.attackCd <= 0) {
+                    const curItem = this.inventory[this.activeSlot];
+                    if (curItem && (curItem.id === 'pistol' || curItem.id === 'kerambit')) {
+                        this.performPrimaryAction();
+                    }
+                }
+
+                if (p.z > 0 || p.vz !== 0) {
+                    p.z += p.vz * dt;
+                    p.vz -= 780 * dt;
+                    if (p.z <= 0) {
+                        p.z = 0;
+                        p.vz = 0;
+                    }
+                }
+
+                if (p.hasBhop && this.keys['Space'] && p.z === 0) {
+                    this.jump();
+                }
+
                 let ix = 0, iy = 0;
                 if (this.keys['KeyW'] || this.keys['ArrowUp']) iy -= 1;
                 if (this.keys['KeyS'] || this.keys['ArrowDown']) iy += 1;
                 if (this.keys['KeyA'] || this.keys['ArrowLeft']) ix -= 1;
                 if (this.keys['KeyD'] || this.keys['ArrowRight']) ix += 1;
-                const len = Math.hypot(ix, iy);
-                if (len > 0) { ix /= len; iy /= len; }
 
-                const spd = (this.keys['ShiftLeft'] ? 300 : 220);
-                p.vx += (ix * spd - p.vx) * Math.min(1, 15 * dt);
-                p.vy += (iy * spd - p.vy) * Math.min(1, 15 * dt);
-                p.x += p.vx * dt; p.y += p.vy * dt;
-
-                // Камера
-                this.camera.x += (p.x - this.camera.x) * Math.min(1, 8 * dt);
-                this.camera.y += (p.y - this.camera.y) * Math.min(1, 8 * dt);
-
-                // Прицел
-                this.mouse.worldX = this.camera.x - this.canvas.width / 2 + this.mouse.x;
-                this.mouse.worldY = this.camera.y - this.canvas.height / 2 + this.mouse.y;
-                p.angle = Math.atan2(this.mouse.worldY - p.y, this.mouse.worldX - p.x);
-
-                // Стрельба зажатием
-                if (this.mouse.down && p.attackCd <= 0 && this.inv[this.slot]?.kind === 'gun') {
-                    this.attack();
+                const moving = ix !== 0 || iy !== 0;
+                if (moving) {
+                    const len = Math.hypot(ix, iy);
+                    ix /= len;
+                    iy /= len;
+                } else {
+                    p.bhopSpeedBonus = Math.max(0, p.bhopSpeedBonus - 450 * dt);
                 }
 
-                // Спавн врагов
-                if (Math.random() < 0.02) this.spawnEnemy();
+                const sprinting = (this.keys['ShiftLeft'] || this.keys['ShiftRight']) && moving && p.stamina > 2;
+                const sprintMult = p.hasSprintBuff ? 1.5 : 1.0;
+                const baseSpeed = sprinting ? (310 * sprintMult) : 205;
+                const finalSpeed = baseSpeed + (p.hasBhop ? p.bhopSpeedBonus : 0);
 
-                // Обновление врагов
-                for (let i = this.enemies.length - 1; i >= 0; i--) {
-                    const e = this.enemies[i];
-                    if (e.attackCd > 0) e.attackCd -= dt;
-                    const dx = p.x - e.x, dy = p.y - e.y;
-                    const dist = Math.hypot(dx, dy);
-                    if (dist > 1) {
-                        e.x += (dx / dist) * e.speed * dt;
-                        e.y += (dy / dist) * e.speed * dt;
+                if (sprinting) {
+                    p.stamina = Math.max(0, p.stamina - (p.hasSprintBuff ? 15 : 24) * dt);
+                } else {
+                    p.stamina = Math.min(p.maxStamina, p.stamina + (p.hasSprintBuff ? 24 : 16) * dt);
+                }
+
+                p.vx += (ix * finalSpeed - p.vx) * Math.min(1, 14 * dt);
+                p.vy += (iy * finalSpeed - p.vy) * Math.min(1, 14 * dt);
+
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+
+                p.x = Math.max(-this.worldWidth / 2 + 40, Math.min(this.worldWidth / 2 - 40, p.x));
+                p.y = Math.max(this.bridgeY - 460, Math.min(260, p.y));
+
+                if (!this.bridgeRepaired) {
+                    if (p.y - p.radius < this.bridgeY && p.y + p.radius > this.bridgeY - 220) {
+                        if (p.y > this.bridgeY - 110) p.y = this.bridgeY + p.radius;
+                        else p.y = this.bridgeY - 220 - p.radius;
                     }
-                    if (dist < e.radius + p.radius && e.attackCd <= 0) {
-                        p.hp -= e.damage; e.attackCd = 1.0;
-                        this.audio.hurt(); this.camera.shake = 10;
-                        this.updateHUD();
-                        if (p.hp <= 0) {
-                            this.state = 'DEAD';
-                            document.getElementById('hud').classList.add('hidden');
-                            document.getElementById('deathScreen').classList.remove('hidden');
+                } else {
+                    if (p.y < this.bridgeY && p.y > this.bridgeY - 220) {
+                        p.x = Math.max(-52, Math.min(52, p.x));
+                    }
+                }
+
+                for (const tree of this.trees) {
+                    if (tree.fallen) continue;
+                    const dx = p.x - tree.x;
+                    const dy = p.y - tree.y;
+                    const dist = Math.hypot(dx, dy);
+                    const minD = p.radius + tree.trunkRadius;
+                    if (dist < minD && dist > 0.001) {
+                        const push = (minD - dist) / dist;
+                        p.x += dx * push;
+                        p.y += dy * push;
+                    }
+                }
+
+                for (const br of this.barrels) {
+                    if (br.exploded) continue;
+                    const dx = p.x - br.x;
+                    const dy = p.y - br.y;
+                    const dist = Math.hypot(dx, dy);
+                    const minD = p.radius + br.radius;
+                    if (dist < minD && dist > 0.001) {
+                        const push = (minD - dist) / dist;
+                        p.x += dx * push;
+                        p.y += dy * push;
+                    }
+                }
+
+                for (const amb of this.ambushZones) {
+                    if (!amb.triggered && p.y <= amb.y) {
+                        amb.triggered = true;
+                        this.showToast('ЗАСАДА В ЛЕСУ! Хищники атакуют со всех сторон!');
+                        this.audio.enemySound(true);
+                        for (let k = 0; k < 4; k++) {
+                            this.spawnEnemy(340 + k * 55);
                         }
                     }
                 }
 
-                // Пули
+                this.updateDoorsAndCabinCollisions(p, true, dt);
+                let insideAnyCabin = false;
+                for (const cab of this.cabins) {
+                    cab.playerInside = (Math.abs(p.x - cab.x) < cab.w / 2 && Math.abs(p.y - cab.y) < cab.h / 2);
+                    if (cab.playerInside) insideAnyCabin = true;
+                }
+
+                const moveMag = Math.hypot(p.vx, p.vy);
+                if (moveMag > 25 && p.z === 0) {
+                    p.walkCycle += moveMag * dt * 0.065;
+                    p.stepTimer -= dt * (sprinting ? 1.45 : 1.0);
+                    if (p.stepTimer <= 0) {
+                        this.audio.step(insideAnyCabin || (p.y < this.bridgeY && p.y > this.bridgeY - 220));
+                        p.stepTimer = 0.36;
+                    }
+                }
+
+                const lookAheadX = (this.mouse.screenX - this.canvas.width / 2) * 0.16;
+                const lookAheadY = (this.mouse.screenY - this.canvas.height / 2) * 0.16;
+                this.camera.x += (p.x + lookAheadX - this.camera.x) * Math.min(1, 9 * dt);
+                this.camera.y += (p.y + lookAheadY - this.camera.y) * Math.min(1, 9 * dt);
+
+                this.mouse.worldX = this.camera.x - this.canvas.width / 2 + this.mouse.screenX;
+                this.mouse.worldY = this.camera.y - this.canvas.height / 2 + this.mouse.screenY;
+                p.angle = Math.atan2(this.mouse.worldY - p.y, this.mouse.worldX - p.x);
+
+                if (p.swingTimer > 0) {
+                    p.swingTimer = Math.max(0, p.swingTimer - dt);
+                    if (p.swingTimer <= p.swingDuration * 0.5 && !p.swingHitDone) {
+                        p.swingHitDone = true;
+                        this.resolveMeleeHit();
+                    }
+                }
+
+                for (const tree of this.trees) {
+                    if (tree.fallen && tree.fallAngle < Math.PI / 2) {
+                        tree.fallAngle = Math.min(Math.PI / 2, tree.fallAngle + dt * 2.2);
+                    }
+                }
+
+                for (let i = this.coinsDrops.length - 1; i >= 0; i--) {
+                    const c = this.coinsDrops[i];
+                    c.bob += dt * 4;
+                    if (Math.hypot(c.x - p.x, c.y - p.y) < 38) {
+                        p.coins += c.amount;
+                        this.audio.coin();
+                        this.showToast(`+${c.amount} монет`);
+                        this.coinsDrops.splice(i, 1);
+                    }
+                }
+
                 for (let i = this.bullets.length - 1; i >= 0; i--) {
                     const b = this.bullets[i];
-                    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+                    b.x += b.vx * dt;
+                    b.y += b.vy * dt;
+                    b.life -= dt;
+                    let dead = b.life <= 0;
+
+                    if (!dead) {
+                        for (const br of this.barrels) {
+                            if (!br.exploded && Math.hypot(b.x - br.x, b.y - br.y) < br.radius + 6) {
+                                dead = true;
+                                br.hp -= b.damage;
+                                this.spawnParticles(b.x, b.y, '#fb923c', 6, 150);
+                                if (br.hp <= 0) this.explodeBarrel(br);
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!dead) {
+                        for (const tree of this.trees) {
+                            if (!tree.fallen && Math.hypot(b.x - tree.x, b.y - tree.y) < tree.trunkRadius) {
+                                dead = true;
+                                this.spawnParticles(b.x, b.y, '#fbbf24', 4, 110);
+                                break;
+                            }
+                        }
+                    }
+
+                    if (!dead) {
+                        for (let j = this.enemies.length - 1; j >= 0; j--) {
+                            const en = this.enemies[j];
+                            if (Math.hypot(b.x - en.x, b.y - en.y) < en.radius + 8) {
+                                dead = true;
+                                const ang = Math.atan2(b.vy, b.vx);
+                                this.hurtEnemy(j, b.damage, ang, b.weaponId || 'pistol', false);
+                                break;
+                            }
+                        }
+                    }
+
+                    if (dead) this.bullets.splice(i, 1);
+                }
+
+                for (let i = this.balls.length - 1; i >= 0; i--) {
+                    const ball = this.balls[i];
+                    ball.x += ball.vx * dt;
+                    ball.y += ball.vy * dt;
+                    ball.vx *= Math.pow(0.55, dt);
+                    ball.vy *= Math.pow(0.55, dt);
+                    ball.life -= dt;
+
+                    for (const tree of this.trees) {
+                        if (tree.fallen) continue;
+                        const dx = ball.x - tree.x;
+                        const dy = ball.y - tree.y;
+                        const d = Math.hypot(dx, dy);
+                        if (d < tree.trunkRadius + 10 && d > 0.01) {
+                            const nx = dx / d, ny = dy / d;
+                            const dot = ball.vx * nx + ball.vy * ny;
+                            ball.vx -= 2 * dot * nx;
+                            ball.vy -= 2 * dot * ny;
+                            ball.bounces--;
+                            this.audio.ballHit();
+                        }
+                    }
+
                     for (let j = this.enemies.length - 1; j >= 0; j--) {
-                        const e = this.enemies[j];
-                        if (Math.hypot(b.x - e.x, b.y - e.y) < e.radius) {
-                            e.hp -= b.damage;
-                            if (e.hp <= 0) { this.enemies.splice(j, 1); p.kills++; this.updateHUD(); }
-                            this.bullets.splice(i, 1);
+                        const en = this.enemies[j];
+                        if (Math.hypot(ball.x - en.x, ball.y - en.y) < en.radius + 12) {
+                            const ang = Math.atan2(ball.vy, ball.vx);
+                            en.vx += Math.cos(ang) * 520;
+                            en.vy += Math.sin(ang) * 520;
+                            en.stunTimer = 1.1;
+                            ball.vx = -ball.vx * 0.7;
+                            ball.vy = -ball.vy * 0.7;
+                            ball.bounces--;
+                            this.audio.ballHit();
+                            this.hurtEnemy(j, ITEMS.ball.damage, ang, false);
                             break;
                         }
                     }
-                    if (b.life <= 0) this.bullets.splice(i, 1);
+
+                    if (ball.life <= 0 || ball.bounces <= 0) {
+                        this.balls.splice(i, 1);
+                    }
+                }
+
+                // Ограничиваем размеры массивов следов, чтобы не падал FPS в долгих забегах
+                if (this.stuckBlood.length > 900) {
+                    this.stuckBlood.splice(0, this.stuckBlood.length - 900);
+                }
+                if (this.bloodPools.length > 80) {
+                    this.bloodPools.splice(0, this.bloodPools.length - 80);
+                }
+                if (this.goreChunks.length > 180) {
+                    this.goreChunks.splice(0, this.goreChunks.length - 180);
+                }
+
+                this.spawnTimer -= dt;
+                if (this.spawnTimer <= 0 && this.enemies.length < 9) {
+                    this.spawnEnemy();
+                    this.spawnTimer = 3.2 + Math.random() * 2.0;
+                }
+
+                for (let i = 0; i < this.enemies.length; i++) {
+                    const en = this.enemies[i];
+                    if (en.attackCd > 0) en.attackCd -= dt;
+                    if (en.stunTimer > 0) en.stunTimer -= dt;
+
+                    const dx = p.x - en.x;
+                    const dy = p.y - en.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (en.stunTimer <= 0 && dist < 760 && dist > 1) {
+                        en.angle = Math.atan2(dy, dx);
+                        en.vx += (Math.cos(en.angle) * en.speed - en.vx) * Math.min(1, 8 * dt);
+                        en.vy += (Math.sin(en.angle) * en.speed - en.vy) * Math.min(1, 8 * dt);
+                        en.runCycle += dt * (en.isMonster ? 9.5 : 14);
+                    } else {
+                        en.vx *= Math.pow(0.1, dt);
+                        en.vy *= Math.pow(0.1, dt);
+                    }
+
+                    en.x += en.vx * dt;
+                    en.y += en.vy * dt;
+                    this.updateDoorsAndCabinCollisions(en, false, dt);
+
+                    if (dist < p.radius + en.radius + 8 && en.attackCd <= 0 && p.invuln <= 0 && p.z < 12) {
+                        p.hp -= en.damage;
+                        p.invuln = 0.6;
+                        en.attackCd = 1.05;
+                        this.camera.shake = 11;
+                        this.audio.playerHurt();
+                        this.audio.enemySound(en.isMonster);
+
+                        const dmgFlash = document.getElementById('damageOverlay');
+                        dmgFlash.style.opacity = '1';
+                        setTimeout(() => { dmgFlash.style.opacity = '0'; }, 180);
+
+                        if (p.hp <= 0) {
+                            this.updateHUD();
+                            this.finishGame(false);
+                            return;
+                        }
+                    }
+                }
+
+                for (let i = this.shells.length - 1; i >= 0; i--) {
+                    const s = this.shells[i];
+                    s.x += s.vx * dt;
+                    s.y += s.vy * dt;
+                    s.vx *= Math.pow(0.05, dt);
+                    s.vy *= Math.pow(0.05, dt);
+                    s.rot += s.vrot * dt;
+                    s.vrot *= Math.pow(0.05, dt);
+                    s.life -= dt;
+                    if (s.life <= 0) this.shells.splice(i, 1);
+                }
+
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const pt = this.particles[i];
+                    if (pt.type === 'dust') {
+                        pt.x += pt.vx * dt;
+                        pt.y += pt.vy * dt;
+                        if (pt.x < p.x - 550) pt.x += 1100;
+                        if (pt.x > p.x + 550) pt.x -= 1100;
+                        if (pt.y < p.y - 550) pt.y += 1100;
+                        if (pt.y > p.y + 550) pt.y -= 1100;
+                        continue;
+                    }
+                    pt.x += pt.vx * dt;
+                    pt.y += pt.vy * dt;
+                    pt.vx *= Math.pow(0.035, dt);
+                    pt.vy *= Math.pow(0.035, dt);
+                    pt.life -= dt;
+
+                    if (pt.type === 'blood' && pt.life <= 0) {
+                        const pxSnapped = Math.round(pt.x / 4) * 4;
+                        const pySnapped = Math.round(pt.y / 4) * 4;
+                        this.stuckBlood.push({
+                            x: pxSnapped,
+                            y: pySnapped,
+                            size: pt.size,
+                            color: pt.color
+                        });
+                        if (this.stuckBlood.length > 1300) this.stuckBlood.shift();
+                        this.particles.splice(i, 1);
+                        continue;
+                    }
+
+                    if (pt.life <= 0) this.particles.splice(i, 1);
+                }
+
+                for (let i = this.goreChunks.length - 1; i >= 0; i--) {
+                    const gc = this.goreChunks[i];
+                    const spd = Math.hypot(gc.vx, gc.vy);
+                    gc.x += gc.vx * dt;
+                    gc.y += gc.vy * dt;
+                    gc.vx *= Math.pow(0.025, dt);
+                    gc.vy *= Math.pow(0.025, dt);
+                    gc.rot += gc.vrot * dt;
+                    gc.vrot *= Math.pow(0.03, dt);
+                    gc.life -= dt;
+
+                    if (spd > 45) {
+                        gc.trailTimer -= dt;
+                        if (gc.trailTimer <= 0) {
+                            gc.trailTimer = 0.04;
+                            this.stuckBlood.push({
+                                x: Math.round(gc.x / 4) * 4,
+                                y: Math.round(gc.y / 4) * 4,
+                                size: 4 + Math.floor(Math.random() * 3),
+                                color: '#991b1b'
+                            });
+                            if (this.stuckBlood.length > 1300) this.stuckBlood.shift();
+                        }
+                    }
+
+                    if (gc.life <= 0) {
+                        this.goreChunks.splice(i, 1);
+                    }
+                }
+
+                for (let i = this.slashEffects.length - 1; i >= 0; i--) {
+                    this.slashEffects[i].life -= dt;
+                    if (this.slashEffects[i].life <= 0) this.slashEffects.splice(i, 1);
+                }
+
+                this.checkInteractions();
+                this.updateHUD();
+            }
+
+            checkInteractions() {
+                const p = this.player;
+                let found = null;
+
+                for (const cab of this.cabins) {
+                    for (const ch of cab.chests) {
+                        if (!ch.opened && Math.hypot(p.x - ch.x, p.y - ch.y) < 58) {
+                            const sizeLabel = cab.size === 'large' ? 'большого сруба' : (cab.size === 'medium' ? 'среднего дома' : 'хижины');
+                            found = { type: 'chest', data: ch, label: `Открыть сундук (${sizeLabel})` };
+                            break;
+                        }
+                    }
+                    if (found) break;
+                }
+                if (!found) {
+                    for (const tr of this.traders) {
+                        if (Math.hypot(p.x - tr.x, p.y - tr.y) < 92) {
+                            found = { type: 'trader', data: tr, label: 'Торговец: открыть лавку' };
+                            break;
+                        }
+                    }
+                }
+                if (!found && this.axeItem && !this.axeItem.collected && Math.hypot(p.x - this.axeItem.x, p.y - this.axeItem.y) < 68) {
+                    found = { type: 'axe', data: this.axeItem, label: 'Подобрать лесорубный топор' };
+                }
+                if (!found && this.bridgeRepaired && Math.hypot(p.x - this.escapeCar.x, p.y - this.escapeCar.y) < 110) {
+                    found = { type: 'car', data: this.escapeCar, label: 'Сесть в машину и уехать!' };
+                }
+
+                this.nearbyInteract = found;
+                const banner = document.getElementById('interactBanner');
+                if (found) {
+                    document.getElementById('interactLabel').textContent = found.label;
+                    banner.classList.remove('hidden');
+                } else {
+                    banner.classList.add('hidden');
                 }
             }
 
-            draw() {
+            updateHUD() {
+                const p = this.player;
+                document.getElementById('hpText').textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
+                document.getElementById('hpBar').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+
+                const stamPct = Math.round((p.stamina / p.maxStamina) * 100);
+                document.getElementById('staminaText').textContent = `${stamPct}%`;
+                document.getElementById('staminaBar').style.width = `${stamPct}%`;
+
+                document.getElementById('coinsText').textContent = p.coins;
+                document.getElementById('ammoText').textContent = p.ammo;
+                document.getElementById('killsText').textContent = p.kills;
+
+                const distMeters = Math.min(350, Math.max(0, Math.round(-p.y / this.metersScale)));
+                document.getElementById('distanceText').textContent = `${distMeters} / 350м`;
+                document.getElementById('distanceBar').style.width = `${(distMeters / 350) * 100}%`;
+
+                const qTitle = document.getElementById('questTitle');
+                const qSub = document.getElementById('questSubtext');
+                if (this.bridgeRepaired) {
+                    qTitle.textContent = 'ЦЕЛЬ: БЕГИТЕ К ВНЕДОРОЖНИКУ!';
+                    qSub.textContent = 'Мост починен — перебегите реку и сядьте в машину [E]';
+                } else if (this.hasAxe) {
+                    qTitle.textContent = `СРУБИТЕ ДЕРЕВЬЕВ: ${this.treesChopped} / ${this.treesNeeded}`;
+                    qSub.textContent = 'Бейте топором (ЛКМ) по 5 подсвеченным деревьям у моста';
+                } else if (distMeters >= 335) {
+                    qTitle.textContent = 'МОСТ СЛОМАН!';
+                    qSub.textContent = 'Возьмите золотой топор на пне справа перед мостом [E]';
+                }
+            }
+
+            finishGame(victory) {
+                this.state = 'ENDED';
+                this.mouse.down = false;
+                document.getElementById('hudOverlay').classList.add('hidden');
+
+                const badge = document.getElementById('endBadge');
+                const title = document.getElementById('endTitle');
+                const desc = document.getElementById('endDesc');
+
+                if (victory) {
+                    badge.textContent = 'ПОБЕГ ЗАВЕРШЁН';
+                    badge.className = 'px-3.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500 text-emerald-300 font-pixel text-[10px] mb-3';
+                    title.textContent = 'ВЫ ВЫРВАЛИСЬ ИЗ ЛЕСА!';
+                    desc.textContent = 'Мост восстановлен, фары разрезают темноту. Вы спаслись из кошмара ночного леса!';
+                } else {
+                    badge.textContent = 'ВЫ ПОГИБЛИ';
+                    badge.className = 'px-3.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500 text-rose-400 font-pixel text-[10px] mb-3';
+                    title.textContent = 'ЛЕС ЗАБРАЛ ВАС';
+                    desc.textContent = 'Хищники оказались быстрее. Попробуйте снова и берегите патроны для двустволки!';
+                }
+
+                document.getElementById('statKills').textContent = this.player.kills;
+                document.getElementById('statCoins').textContent = this.player.coins;
+                document.getElementById('statTime').textContent = `${this.elapsedSec}с`;
+
+                const end = document.getElementById('endScreen');
+                end.classList.remove('hidden');
+                end.classList.add('flex');
+            }
+
+            /**
+             * ============================================================================
+             * 4. ОТРИСОВКА МИРА, ДВЕРЕЙ, СУНДУКОВ, СТРАШНЫХ МОНСТРОВ И ПЕРСОНАЖА
+             * ============================================================================
+             */
+            render() {
                 const ctx = this.ctx;
                 const w = this.canvas.width;
                 const h = this.canvas.height;
-                
-                // Фон
-                ctx.fillStyle = this.level === 1 ? '#0c1610' : (this.level === 2 ? '#0f1715' : '#111827');
+
+                const shakeX = this.state === 'PLAYING' ? (Math.random() - 0.5) * this.camera.shake : 0;
+                const shakeY = this.state === 'PLAYING' ? (Math.random() - 0.5) * this.camera.shake : 0;
+                const camLeft = this.camera.x - w / 2 + shakeX;
+                const camTop = this.camera.y - h / 2 + shakeY;
+
+                ctx.fillStyle = '#0c1610';
                 ctx.fillRect(0, 0, w, h);
 
-                const camX = this.camera.x - w / 2 + (Math.random() - 0.5) * this.camera.shake;
-                const camY = this.camera.y - h / 2 + (Math.random() - 0.5) * this.camera.shake;
+                ctx.save();
+                ctx.translate(-camLeft, -camTop);
+
+                this.drawTerrainAndPath(ctx, camLeft, camTop, w, h);
+                this.drawRiverBridgeAndCar(ctx);
+                this.drawGroundDetails(ctx, camLeft, camTop, w, h);
+                this.drawBloodAndDrops(ctx);
+                this.drawBarrels(ctx);
+                this.drawCabinsBase(ctx);
+                this.drawTraders(ctx);
+                this.drawAxePickup(ctx);
+                this.drawEnemies(ctx);
+                this.drawPlayer(ctx);
+                this.drawProjectilesAndSlashes(ctx);
+                this.drawCanopyAndRoofs(ctx, camLeft, camTop, w, h);
+                this.drawParticles(ctx);
+
+                ctx.restore();
+
+                this.drawLightingAndDarkness(ctx, camLeft, camTop, w, h);
+            }
+
+            drawTerrainAndPath(ctx, camLeft, camTop, w, h) {
+                const tileSize = 120;
+                const startX = Math.floor(camLeft / tileSize) * tileSize;
+                const startY = Math.floor(camTop / tileSize) * tileSize;
+
+                for (let gx = startX; gx < camLeft + w + tileSize; gx += tileSize) {
+                    for (let gy = startY; gy < camTop + h + tileSize; gy += tileSize) {
+                        const hash = Math.abs(Math.sin(gx * 12.9898 + gy * 78.233));
+                        ctx.fillStyle = hash > 0.5 ? '#101f15' : '#0c1810';
+                        ctx.fillRect(gx, gy, tileSize, tileSize);
+
+                        ctx.fillStyle = '#183021';
+                        ctx.fillRect(gx + 22, gy + 34, 4, 10);
+                        ctx.fillRect(gx + 78, gy + 82, 4, 9);
+                    }
+                }
 
                 ctx.save();
-                ctx.translate(-camX, -camY);
+                ctx.strokeStyle = '#241e18';
+                ctx.lineWidth = 122;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                for (let y = 260; y >= this.bridgeY - 450; y -= 80) {
+                    const px = (y < this.bridgeY + 120 && y > this.bridgeY - 340) ? 0 : Math.sin(y * 0.0018) * 90;
+                    if (y === 260) ctx.moveTo(px, y);
+                    else ctx.lineTo(px, y);
+                }
+                ctx.stroke();
 
-                // Рисуем деревья
-                for (const t of this.trees) {
-                    ctx.fillStyle = '#3b2313';
-                    ctx.beginPath(); ctx.arc(t.x, t.y, t.r * 0.4, 0, Math.PI*2); ctx.fill();
-                    if (!t.fallen) {
-                        ctx.fillStyle = t.choppable ? '#166534' : '#064e3b';
-                        if (t.choppable) { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 20; }
-                        ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI*2); ctx.fill();
-                        ctx.shadowBlur = 0;
+                ctx.strokeStyle = '#30281f';
+                ctx.lineWidth = 70;
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            drawRiverBridgeAndCar(ctx) {
+                ctx.fillStyle = '#071929';
+                ctx.fillRect(-this.worldWidth / 2, this.bridgeY - 220, this.worldWidth, 220);
+
+                ctx.strokeStyle = '#0e3454';
+                ctx.lineWidth = 3;
+                const wave = Math.sin(performance.now() * 0.003) * 18;
+                for (let rx = -1100; rx < 1100; rx += 140) {
+                    ctx.beginPath();
+                    ctx.moveTo(rx + wave, this.bridgeY - 140);
+                    ctx.lineTo(rx + 60 + wave, this.bridgeY - 140);
+                    ctx.moveTo(rx - wave, this.bridgeY - 70);
+                    ctx.lineTo(rx + 50 - wave, this.bridgeY - 70);
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = '#452714';
+                ctx.fillRect(-56, this.bridgeY - 24, 112, 34);
+                ctx.fillRect(-56, this.bridgeY - 230, 112, 34);
+
+                for (let by = this.bridgeY - 20; by >= this.bridgeY - 205; by -= 18) {
+                    const isEdge = by > this.bridgeY - 42 || by < this.bridgeY - 182;
+                    if (this.bridgeRepaired || isEdge) {
+                        ctx.fillStyle = (Math.abs(by) % 36 === 0) ? '#6b3e21' : '#573119';
+                        ctx.fillRect(-50, by - 12, 100, 13);
+                        ctx.strokeStyle = '#29160a';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(-50, by - 12, 100, 13);
                     }
                 }
 
-                // Рисуем дома
-                for (const c of this.cabins) {
-                    ctx.fillStyle = '#593319';
-                    ctx.fillRect(c.x - c.w/2, c.y - c.h/2, c.w, c.h);
-                    if (c.hasGas) {
-                        ctx.fillStyle = '#facc15'; ctx.font = '24px Arial'; ctx.textAlign = 'center';
-                        ctx.fillText('⛽', c.x, c.y + 8);
-                    }
-                }
+                const car = this.escapeCar;
+                ctx.save();
+                ctx.translate(car.x, car.y);
 
-                // Машина / Генератор
-                if (this.level === 1 && this.escapeCar) {
-                    ctx.fillStyle = '#be123c';
-                    ctx.fillRect(this.escapeCar.x - 40, this.escapeCar.y - 80, 80, 160);
-                }
-                if (this.level === 2) {
-                    if (this.generator) {
+                ctx.fillStyle = 'rgba(0,0,0,0.55)';
+                ctx.fillRect(-42, -72, 84, 148);
+
+                ctx.fillStyle = '#be123c';
+                ctx.beginPath();
+                ctx.roundRect(-36, -68, 72, 136, 12);
+                ctx.fill();
+                ctx.strokeStyle = '#fda4af';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(-28, -28, 56, 24);
+                ctx.fillStyle = '#9f1239';
+                ctx.fillRect(-28, -2, 56, 48);
+
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(-28, -71, 14, 5);
+                ctx.fillRect(14, -71, 14, 5);
+
+                const grad = ctx.createLinearGradient(0, -70, 0, -230);
+                grad.addColorStop(0, 'rgba(254, 240, 138, 0.35)');
+                grad.addColorStop(1, 'rgba(254, 240, 138, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.moveTo(-28, -70);
+                ctx.lineTo(28, -70);
+                ctx.lineTo(75, -230);
+                ctx.lineTo(-75, -230);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            drawGroundDetails(ctx, camLeft, camTop, w, h) {
+                for (const d of this.groundDetails) {
+                    if (d.x < camLeft - 80 || d.x > camLeft + w + 80 || d.y < camTop - 80 || d.y > camTop + h + 80) continue;
+
+                    ctx.save();
+                    ctx.translate(d.x, d.y);
+                    ctx.rotate(d.rot);
+
+                    if (d.type === 'scorch') {
+                        ctx.fillStyle = 'rgba(10, 10, 12, 0.78)';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, d.size, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (d.type === 'moss') {
+                        ctx.fillStyle = 'rgba(20, 83, 45, 0.42)';
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, d.size * 1.2, d.size * 0.85, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (d.type === 'leaf') {
+                        ctx.fillStyle = d.shade > 0.5 ? '#9a3412' : '#854d0e';
+                        ctx.fillRect(-3, -2, 6, 4);
+                    } else if (d.type === 'fern') {
+                        ctx.fillStyle = '#164228';
+                        for (let a = 0; a < 6; a++) {
+                            ctx.rotate(Math.PI / 3);
+                            ctx.beginPath();
+                            ctx.ellipse(d.size * 0.6, 0, d.size * 0.65, d.size * 0.22, 0, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    } else if (d.type === 'bush') {
+                        ctx.fillStyle = '#112e1c';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, d.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#1d4a2e';
+                        ctx.beginPath();
+                        ctx.arc(-3, -3, d.size * 0.68, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (d.type === 'rock') {
                         ctx.fillStyle = '#334155';
-                        ctx.fillRect(this.generator.x - 40, this.generator.y - 30, 80, 60);
+                        ctx.beginPath();
+                        ctx.arc(0, 0, d.size * 0.85, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#475569';
+                        ctx.beginPath();
+                        ctx.arc(-2, -2, d.size * 0.55, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (d.type === 'stump') {
+                        ctx.fillStyle = '#3b2313';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, d.size * 0.7, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = '#6b4428';
+                        ctx.beginPath();
+                        ctx.arc(0, 0, d.size * 0.45, 0, Math.PI * 2);
+                        ctx.fill();
                     }
-                    if (this.exitGate) {
-                        ctx.fillStyle = this.gateOpen ? '#22c55e' : '#64748b';
-                        ctx.fillRect(this.exitGate.x - 100, this.exitGate.y - 20, 200, 40);
+                    ctx.restore();
+                }
+            }
+
+            drawBloodAndDrops(ctx) {
+                for (const pool of this.bloodPools) {
+                    ctx.fillStyle = '#7f1d1d';
+                    ctx.beginPath();
+                    ctx.arc(pool.x, pool.y, pool.radius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#991b1b';
+                    for (const b of pool.blobs) {
+                        ctx.beginPath();
+                        ctx.arc(pool.x + b.ox, pool.y + b.oy, b.r, 0, Math.PI * 2);
+                        ctx.fill();
                     }
                 }
 
-                // Враги
-                for (const e of this.enemies) {
-                    ctx.fillStyle = e.isMonster ? '#ef4444' : '#a1a1aa';
-                    ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI*2); ctx.fill();
-                    // HP бар
-                    if (e.hp < e.maxHp) {
-                        ctx.fillStyle = '#000'; ctx.fillRect(e.x - 20, e.y - e.radius - 10, 40, 5);
-                        ctx.fillStyle = '#ef4444'; ctx.fillRect(e.x - 20, e.y - e.radius - 10, 40 * (e.hp/e.maxHp), 5);
+                for (const sb of this.stuckBlood) {
+                    ctx.fillStyle = sb.color;
+                    ctx.fillRect(sb.x, sb.y, sb.size, sb.size);
+                }
+
+                for (const gc of this.goreChunks) {
+                    ctx.save();
+                    ctx.translate(gc.x, gc.y);
+                    ctx.rotate(gc.rot);
+                    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+                    ctx.fillRect(-gc.length / 2 + 1.5, -gc.width / 2 + 2, gc.length, gc.width);
+                    ctx.fillStyle = gc.color;
+                    ctx.fillRect(-gc.length / 2, -gc.width / 2, gc.length, gc.width);
+                    ctx.strokeStyle = '#450a0a';
+                    ctx.lineWidth = 1.2;
+                    ctx.strokeRect(-gc.length / 2, -gc.width / 2, gc.length, gc.width);
+                    ctx.restore();
+                }
+
+                for (const s of this.shells) {
+                    ctx.save();
+                    ctx.translate(s.x, s.y);
+                    ctx.rotate(s.rot);
+                    ctx.fillStyle = s.isRed ? '#ef4444' : '#facc15';
+                    ctx.fillRect(-4, -2, 8, 4);
+                    ctx.restore();
+                }
+
+                for (const c of this.coinsDrops) {
+                    const bobY = Math.sin(c.bob) * 3;
+                    ctx.save();
+                    ctx.translate(c.x, c.y + bobY);
+                    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 6, 8, 4, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#a16207';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            drawBarrels(ctx) {
+                for (const br of this.barrels) {
+                    if (br.exploded) continue;
+                    ctx.save();
+                    ctx.translate(br.x, br.y);
+
+                    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                    ctx.beginPath();
+                    ctx.arc(-2, 4, br.radius + 1, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#dc2626';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, br.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#fca5a5';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fillRect(-br.radius + 2, -3, (br.radius - 2) * 2, 6);
+                    ctx.restore();
+                }
+            }
+
+            drawCabinsBase(ctx) {
+                for (const cab of this.cabins) {
+                    const x0 = cab.x - cab.w / 2;
+                    const y0 = cab.y - cab.h / 2;
+                    const wt = 14;
+                    const dh = 34;
+
+                    ctx.fillStyle = '#3b2313';
+                    ctx.fillRect(x0, y0, cab.w, cab.h);
+
+                    ctx.strokeStyle = '#26160c';
+                    ctx.lineWidth = 2;
+                    for (let py = y0 + 16; py < y0 + cab.h - 10; py += 16) {
+                        ctx.beginPath();
+                        ctx.moveTo(x0 + wt, py);
+                        ctx.lineTo(x0 + cab.w - wt, py);
+                        ctx.stroke();
+                    }
+
+                    ctx.fillStyle = '#593319';
+                    for (const iw of cab.innerWalls) {
+                        ctx.fillRect(iw.x1, iw.y1, iw.x2 - iw.x1, iw.y2 - iw.y1);
+                        ctx.strokeStyle = '#26160c';
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(iw.x1, iw.y1, iw.x2 - iw.x1, iw.y2 - iw.y1);
+                    }
+
+                    // Детальный деревянный пол: половицы, шляпки гвоздей и трещины
+                    ctx.strokeStyle = '#26160c';
+                    ctx.lineWidth = 1.5;
+                    for (let py = y0 + 18; py < y0 + cab.h - 12; py += 18) {
+                        ctx.beginPath();
+                        ctx.moveTo(x0 + wt, py);
+                        ctx.lineTo(x0 + cab.w - wt, py);
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#1c1917';
+                        for (let nx = x0 + wt + 18; nx < cab.x + cab.w / 2 - wt - 10; nx += 44) {
+                            ctx.fillRect(nx, py - 5, 2, 2);
+                        }
+                    }
+
+                    // Полочка у стены с бутылками и запиской
+                    ctx.fillStyle = '#4a2b16';
+                    ctx.fillRect(cab.x - 36, y0 + wt + 2, 72, 12);
+                    ctx.fillStyle = '#10b981';
+                    ctx.fillRect(cab.x - 24, y0 + wt + 3, 5, 8);
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(cab.x - 10, y0 + wt + 3, 5, 8);
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fillRect(cab.x + 8, y0 + wt + 4, 14, 7);
+
+                    const doorX = cab.doorSide === 'left' ? x0 : x0 + cab.w;
+                    const matX = cab.doorSide === 'left' ? x0 - 30 : x0 + cab.w + 6;
+                    ctx.fillStyle = '#991b1b';
+                    ctx.fillRect(matX, cab.y - 26, 24, 52);
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(matX, cab.y - 26, 24, 52);
+
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.font = 'bold 12px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('ВХОД', matX + 12, cab.y - 34);
+
+                    // Убран багованный ковёр, лежавший поверх всего
+
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(x0 + 18, y0 + 18, 52, 82);
+                    ctx.fillStyle = '#e2e8f0';
+                    ctx.fillRect(x0 + 23, y0 + 22, 42, 18);
+                    ctx.fillStyle = '#991b1b';
+                    ctx.fillRect(x0 + 21, y0 + 44, 46, 52);
+
+                    ctx.fillStyle = '#5c371e';
+                    ctx.fillRect(x0 + cab.w - 68, y0 + 20, 46, 46);
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.arc(x0 + cab.w - 45, y0 + 43, 6, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    for (const ch of cab.chests) {
+                        ctx.save();
+                        ctx.translate(ch.x, ch.y);
+
+                        if (!ch.opened) {
+                            const chestGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 44);
+                            chestGlow.addColorStop(0, 'rgba(250, 204, 21, 0.35)');
+                            chestGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+                            ctx.fillStyle = chestGlow;
+                            ctx.beginPath();
+                            ctx.arc(0, 0, 44, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+
+                        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                        ctx.fillRect(-27, -17, 54, 38);
+
+                        ctx.fillStyle = ch.opened ? '#3f3f46' : '#92400e';
+                        ctx.beginPath();
+                        ctx.roundRect(-25, -18, 50, 36, 5);
+                        ctx.fill();
+
+                        ctx.strokeStyle = ch.opened ? '#27272a' : '#451a03';
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.moveTo(-25, -6);
+                        ctx.lineTo(25, -6);
+                        ctx.moveTo(-25, 6);
+                        ctx.lineTo(25, 6);
+                        ctx.stroke();
+
+                        ctx.fillStyle = ch.opened ? '#52525b' : '#cbd5e1';
+                        ctx.fillRect(-25, -18, 6, 36);
+                        ctx.fillRect(19, -18, 6, 36);
+                        ctx.strokeStyle = '#18181b';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(-25, -18, 50, 36);
+
+                        if (!ch.opened) {
+                            ctx.fillStyle = '#facc15';
+                            ctx.beginPath();
+                            ctx.roundRect(-7, -7, 14, 14, 3);
+                            ctx.fill();
+                            ctx.strokeStyle = '#78350f';
+                            ctx.lineWidth = 1.5;
+                            ctx.stroke();
+
+                            ctx.fillStyle = '#18181b';
+                            ctx.beginPath();
+                            ctx.arc(0, -1, 2.2, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillRect(-1, -1, 2, 4);
+                        }
+                        ctx.restore();
+                    }
+
+                    ctx.fillStyle = '#593319';
+                    ctx.fillRect(x0, y0, cab.w, wt);
+                    ctx.fillRect(x0, y0 + cab.h - wt, cab.w, wt);
+
+                    if (cab.doorSide === 'left') {
+                        ctx.fillRect(x0 + cab.w - wt, y0, wt, cab.h);
+                        ctx.fillRect(x0, y0, wt, cab.h / 2 - dh);
+                        ctx.fillRect(x0, cab.y + dh, wt, cab.h / 2 - dh);
+                    } else {
+                        ctx.fillRect(x0, y0, wt, cab.h);
+                        ctx.fillRect(x0 + cab.w - wt, y0, wt, cab.h / 2 - dh);
+                        ctx.fillRect(x0 + cab.w - wt, cab.y + dh, wt, cab.h / 2 - dh);
+                    }
+
+                    ctx.save();
+                    ctx.translate(cab.hingeX, cab.hingeY);
+                    const baseDir = Math.PI / 2;
+                    ctx.rotate(baseDir + cab.doorAngle);
+
+                    ctx.fillStyle = '#7c4722';
+                    ctx.fillRect(-5, 0, 10, cab.doorLength);
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-5, 0, 10, cab.doorLength);
+
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.arc(6, cab.doorLength - 12, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+
+                    const lampGlow = ctx.createRadialGradient(cab.x, cab.y, 10, cab.x, cab.y, 145);
+                    lampGlow.addColorStop(0, 'rgba(251, 191, 36, 0.28)');
+                    lampGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+                    ctx.fillStyle = lampGlow;
+                    ctx.fillRect(x0 - 40, y0 - 20, cab.w + 80, cab.h + 40);
+
+                    const doorGlow = ctx.createRadialGradient(doorX, cab.y, 6, doorX, cab.y, 75);
+                    doorGlow.addColorStop(0, 'rgba(251, 191, 36, 0.34)');
+                    doorGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+                    ctx.fillStyle = doorGlow;
+                    ctx.beginPath();
+                    ctx.arc(doorX, cab.y, 75, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            drawTraders(ctx) {
+                const now = performance.now() * 0.008;
+                for (const tr of this.traders) {
+                    ctx.save();
+                    ctx.translate(tr.x, tr.y);
+
+                    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                    ctx.fillRect(-48, -62, 76, 124);
+
+                    for (let sy = -64; sy < 64; sy += 16) {
+                        ctx.fillStyle = (Math.abs(sy) / 16) % 2 === 0 ? '#b45309' : '#78350f';
+                        ctx.fillRect(-52, sy, 74, 16);
+                    }
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(-52, -64, 74, 128);
+
+                    ctx.fillStyle = '#92400e';
+                    ctx.fillRect(-44, -46, 22, 22);
+                    ctx.fillRect(-44, 24, 22, 22);
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(-44, -46, 22, 22);
+                    ctx.strokeRect(-44, 24, 22, 22);
+
+                    ctx.fillStyle = '#18181b';
+                    ctx.beginPath();
+                    ctx.arc(6, 0, 18, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.arc(6, 0, 10, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#09090b';
+                    ctx.fillRect(-56, -86, 118, 20);
+                    ctx.strokeStyle = '#facc15';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(-56, -86, 118, 20);
+                    ctx.fillStyle = '#facc15';
+                    ctx.font = 'bold 11px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('🪙 ТОРГОВЕЦ [E]', 3, -72);
+
+                    const fireX = -75;
+                    const fireY = 48;
+                    const flicker = 18 + Math.sin(now + tr.id) * 4;
+                    const glow = ctx.createRadialGradient(fireX, fireY, 4, fireX, fireY, 140);
+                    glow.addColorStop(0, 'rgba(249, 115, 22, 0.58)');
+                    glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(fireX, fireY, 140, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#f97316';
+                    ctx.beginPath();
+                    ctx.arc(fireX, fireY, flicker * 0.55, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(fireX, fireY, flicker * 0.28, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            }
+
+            drawAxePickup(ctx) {
+                if (!this.axeItem || this.axeItem.collected) return;
+                const ax = this.axeItem;
+                const pulse = 1 + Math.sin(performance.now() * 0.007) * 0.18;
+
+                ctx.save();
+                ctx.translate(ax.x, ax.y);
+
+                const glow = ctx.createRadialGradient(0, 0, 5, 0, 0, 48 * pulse);
+                glow.addColorStop(0, 'rgba(250, 204, 21, 0.7)');
+                glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(0, 0, 48 * pulse, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#452714';
+                ctx.beginPath();
+                ctx.arc(0, 0, 18, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.rotate(-0.5);
+                ctx.fillStyle = '#92400e';
+                ctx.fillRect(-16, -2.5, 32, 5);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(8, -10, 9, 14);
+
+                ctx.restore();
+            }
+
+            drawEnemies(ctx) {
+                const t = performance.now() * 0.01;
+                for (const en of this.enemies) {
+                    ctx.save();
+                    ctx.translate(en.x, en.y);
+                    ctx.rotate(en.angle);
+
+                    const legSwing = Math.sin(en.runCycle) * 7;
+
+                    if (en.isMonster) {
+                        // ПЕРЕРАБОТАННЫЙ ЖУТКИЙ МОНСТР «ОХОТНИК БЕЗДНЫ»: асимметричные кости, жвалы, пульсирующее ядро и хвост-жало
+                        ctx.fillStyle = 'rgba(0,0,0,0.62)';
+                        ctx.beginPath();
+                        ctx.arc(-4, 6, 31, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        const whipWave = Math.sin(t * 1.4 + en.runCycle) * 8;
+                        // Сегментированный хвост с ядовитым жалом
+                        ctx.strokeStyle = '#9f1239';
+                        ctx.lineWidth = 5;
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(-16, 0);
+                        ctx.quadraticCurveTo(-32, whipWave, -44, -whipWave * 0.6);
+                        ctx.stroke();
+                        ctx.fillStyle = '#fda4af';
+                        ctx.beginPath();
+                        ctx.moveTo(-42, -whipWave * 0.6);
+                        ctx.lineTo(-53, -whipWave * 0.6 - 5);
+                        ctx.lineTo(-51, -whipWave * 0.6 + 5);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        // Асимметричные хитиновые клешни-когти с разной длиной шага
+                        ctx.fillStyle = '#18181b';
+                        ctx.strokeStyle = '#f43f5e';
+                        ctx.lineWidth = 1.6;
+                        ctx.beginPath();
+                        ctx.roundRect(4 + legSwing * 1.15, -26, 22, 8, 3);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        ctx.beginPath();
+                        ctx.roundRect(4 - legSwing * 1.15, 18, 22, 8, 3);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        // Острые серповидные когти на концах лап
+                        ctx.fillStyle = '#ffe4e6';
+                        ctx.beginPath();
+                        ctx.moveTo(25 + legSwing * 1.15, -26);
+                        ctx.lineTo(35 + legSwing * 1.15, -22);
+                        ctx.lineTo(25 + legSwing * 1.15, -18);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        ctx.beginPath();
+                        ctx.moveTo(25 - legSwing * 1.15, 18);
+                        ctx.lineTo(35 - legSwing * 1.15, 22);
+                        ctx.lineTo(25 - legSwing * 1.15, 26);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        // Бронированный хитиновый панцирь монстра
+                        ctx.fillStyle = '#1f0b12';
+                        ctx.beginPath();
+                        ctx.ellipse(-1, 0, 24, 19, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.strokeStyle = '#e11d48';
+                        ctx.lineWidth = 2.4;
+                        ctx.stroke();
+
+                        // Пульсирующее багровое ядро на спине
+                        const corePulse = 5 + Math.sin(t * 3.2) * 1.8;
+                        ctx.fillStyle = '#ff003c';
+                        ctx.beginPath();
+                        ctx.arc(-5, 0, corePulse, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        // Боковые костяные наросты
+                        ctx.fillStyle = '#e2e8f0';
+                        ctx.beginPath();
+                        ctx.moveTo(-6, -15); ctx.lineTo(1, -25); ctx.lineTo(4, -15);
+                        ctx.moveTo(-6, 15);  ctx.lineTo(1, 25);  ctx.lineTo(4, 15);
+                        ctx.fill();
+
+                        // Раскрывающиеся жвалы и ряд острых зубов
+                        const jawSpread = 0.72 + Math.abs(Math.sin(t * 2.5)) * 0.25;
+                        ctx.fillStyle = '#4c0519';
+                        ctx.beginPath();
+                        ctx.arc(15, 0, 12, -jawSpread, jawSpread);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#ffffff';
+                        for (let f = -7; f <= 7; f += 3.5) {
+                            ctx.fillRect(21, f - 1.1, 4.5, 2.2);
+                        }
+
+                        // Три светящихся глаза: два красных по бокам и один яркий жёлтый по центру
+                        const eyeR = 2.5 + Math.sin(t * 2.4) * 0.7;
+                        ctx.fillStyle = '#ff003c';
+                        ctx.beginPath();
+                        ctx.arc(17, -7, eyeR, 0, Math.PI * 2);
+                        ctx.arc(17, 7, eyeR, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#fde047';
+                        ctx.beginPath();
+                        ctx.arc(19, 0, eyeR * 0.85, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                        ctx.beginPath();
+                        ctx.ellipse(-2, 3, 22, 12, 0, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.strokeStyle = '#3f3f46';
+                        ctx.lineWidth = 5;
+                        ctx.beginPath();
+                        ctx.moveTo(-16, 0);
+                        ctx.lineTo(-28, Math.sin(en.runCycle) * 5);
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#52525b';
+                        ctx.fillRect(4 + legSwing, -13, 10, 4);
+                        ctx.fillRect(4 - legSwing, 9, 10, 4);
+                        ctx.fillRect(-10 - legSwing, -12, 9, 4);
+                        ctx.fillRect(-10 + legSwing, 8, 9, 4);
+
+                        ctx.fillStyle = '#3f3f46';
+                        ctx.beginPath();
+                        ctx.ellipse(-2, 0, 18, 10, 0, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        ctx.fillStyle = '#52525b';
+                        ctx.beginPath();
+                        ctx.moveTo(10, -8);
+                        ctx.lineTo(24, 0);
+                        ctx.lineTo(10, 8);
+                        ctx.closePath();
+                        ctx.fill();
+
+                        ctx.fillStyle = '#facc15';
+                        ctx.beginPath();
+                        ctx.arc(16, -3.5, 2, 0, Math.PI * 2);
+                        ctx.arc(16, 3.5, 2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    ctx.restore();
+
+                    if (en.hp < en.maxHp) {
+                        ctx.fillStyle = '#18181b';
+                        ctx.fillRect(en.x - 18, en.y - en.radius - 12, 36, 4);
+                        ctx.fillStyle = '#f43f5e';
+                        ctx.fillRect(en.x - 18, en.y - en.radius - 12, 36 * Math.max(0, en.hp / en.maxHp), 4);
                     }
                 }
+            }
 
-                // Пули
-                for (const b of this.bullets) {
-                    ctx.fillStyle = '#fde68a';
-                    ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI*2); ctx.fill();
-                }
-
-                // Игрок
+            drawPlayer(ctx) {
                 const p = this.player;
+                const item = this.inventory[this.activeSlot];
+                const jumpScale = 1 + (p.z / 180);
+
                 ctx.save();
                 ctx.translate(p.x, p.y);
+                ctx.scale(jumpScale, jumpScale);
                 ctx.rotate(p.angle);
-                ctx.fillStyle = '#e2e8f0';
-                ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI*2); ctx.fill();
+
+                ctx.fillStyle = 'rgba(0,0,0,0.48)';
+                ctx.beginPath();
+                ctx.ellipse(-4, 5, 20, 16, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                const stride = Math.sin(p.walkCycle) * 9;
                 ctx.fillStyle = '#1e293b';
-                ctx.fillRect(10, -4, 25, 8); // Оружие
+                ctx.beginPath();
+                ctx.roundRect(-6 + stride, -12, 13, 7, 3);
+                ctx.roundRect(-6 - stride, 5, 13, 7, 3);
+                ctx.fill();
+
+                let swingOffsetAngle = 0;
+                if (p.swingTimer > 0) {
+                    const progress = 1 - (p.swingTimer / p.swingDuration);
+                    swingOffsetAngle = Math.sin(progress * Math.PI) * 1.15 - 0.35;
+                }
+                const recoilOffset = -p.recoil * 0.5;
+
+                ctx.save();
+                ctx.translate(4, -14);
+                ctx.rotate(0.18);
+                ctx.fillStyle = '#0284c7';
+                ctx.beginPath();
+                ctx.roundRect(0, -4, 22, 8, 4);
+                ctx.fill();
+                ctx.fillStyle = '#f1c27d';
+                ctx.beginPath();
+                ctx.arc(23, 0, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#27272a';
+                ctx.fillRect(20, -3.5, 13, 7);
+                ctx.fillStyle = p.flashlightOn ? '#fef08a' : '#52525b';
+                ctx.fillRect(32, -4, 3, 8);
                 ctx.restore();
 
+                ctx.save();
+                ctx.translate(4 + recoilOffset, 13);
+                ctx.rotate(-0.14 + swingOffsetAngle);
+
+                ctx.fillStyle = '#0284c7';
+                ctx.beginPath();
+                ctx.roundRect(0, -4, 24, 8, 4);
+                ctx.fill();
+                ctx.fillStyle = '#f1c27d';
+                ctx.beginPath();
+                ctx.arc(25, 0, 4.8, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (item) {
+                    ctx.save();
+                    ctx.translate(26, 0);
+
+                    if (item.id === 'knife') {
+                        ctx.fillStyle = '#18181b';
+                        ctx.fillRect(-2, -2, 8, 4);
+                        ctx.fillStyle = '#e4e4e7';
+                        ctx.beginPath();
+                        ctx.moveTo(6, -2.5);
+                        ctx.lineTo(22, 0);
+                        ctx.lineTo(6, 2.5);
+                        ctx.closePath();
+                        ctx.fill();
+                    } else if (item.id === 'kerambit') {
+                        ctx.strokeStyle = '#c084fc';
+                        ctx.lineWidth = 3.5;
+                        ctx.beginPath();
+                        ctx.arc(8, -4, 9, 0.2, 2.4);
+                        ctx.stroke();
+                    } else if (item.id === 'saber') {
+                        ctx.fillStyle = '#facc15';
+                        ctx.fillRect(2, -6, 3, 12);
+                        ctx.strokeStyle = '#e2e8f0';
+                        ctx.lineWidth = 3.5;
+                        ctx.beginPath();
+                        ctx.moveTo(4, 0);
+                        ctx.quadraticCurveTo(22, -4, 42, -9);
+                        ctx.stroke();
+                    } else if (item.id === 'katana') {
+                        ctx.fillStyle = '#18181b';
+                        ctx.fillRect(-3, -2, 10, 4);
+                        ctx.fillStyle = '#facc15';
+                        ctx.fillRect(7, -5, 2.5, 10);
+                        ctx.fillStyle = '#f8fafc';
+                        ctx.fillRect(9.5, -1.8, 42, 3.6);
+                        ctx.strokeStyle = '#f43f5e';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(9.5, -1.8, 42, 3.6);
+                    } else if (item.id === 'axe') {
+                        ctx.fillStyle = '#78350f';
+                        ctx.fillRect(-4, -2, 34, 4);
+                        ctx.fillStyle = '#facc15';
+                        ctx.beginPath();
+                        ctx.moveTo(22, -2);
+                        ctx.lineTo(31, -13);
+                        ctx.lineTo(34, 2);
+                        ctx.closePath();
+                        ctx.fill();
+                    } else if (item.id === 'pistol') {
+                        ctx.fillStyle = '#27272a';
+                        ctx.fillRect(0, -3, 18, 6);
+                        ctx.fillStyle = '#71717a';
+                        ctx.fillRect(2, -2, 14, 4);
+                    } else if (item.id === 'revolver') {
+                        ctx.fillStyle = '#78350f';
+                        ctx.fillRect(-2, -3, 7, 6);
+                        ctx.fillStyle = '#d4d4d8';
+                        ctx.fillRect(5, -4, 7, 8);
+                        ctx.fillRect(12, -2.5, 15, 5);
+                    } else if (item.id === 'shotgun') {
+                        ctx.fillStyle = '#78350f';
+                        ctx.fillRect(-8, -4, 16, 8);
+                        ctx.fillStyle = '#18181b';
+                        ctx.fillRect(8, -4.5, 24, 4);
+                        ctx.fillRect(8, 0.5, 24, 4);
+                    } else if (item.id === 'ball') {
+                        ctx.fillStyle = '#ea580c';
+                        ctx.beginPath();
+                        ctx.arc(7, 0, 8, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.strokeStyle = '#18181b';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    } else if (item.category === 'consumable') {
+                        ctx.fillStyle = item.id === 'medkit' ? '#22c55e' : '#f4f4f5';
+                        ctx.fillRect(2, -6, 12, 12);
+                    }
+
+                    if (p.muzzleFlash > 0 && item.kind === 'gun') {
+                        ctx.fillStyle = '#fef08a';
+                        ctx.beginPath();
+                        ctx.arc(36, 0, item.id === 'shotgun' ? 16 : 9, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    ctx.restore();
+                }
                 ctx.restore();
+
+                ctx.fillStyle = '#0369a1';
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 13, 18, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+
+                ctx.fillStyle = '#f1c27d';
+                ctx.beginPath();
+                ctx.arc(3, 0, 9.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#18181b';
+                ctx.beginPath();
+                ctx.arc(0, 0, 9.5, Math.PI * 0.55, Math.PI * 1.45);
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            drawProjectilesAndSlashes(ctx) {
+                for (const sl of this.slashEffects) {
+                    const alpha = sl.life / sl.maxLife;
+                    ctx.save();
+                    ctx.translate(sl.x, sl.y);
+                    ctx.strokeStyle = sl.color;
+                    ctx.globalAlpha = alpha * 0.85;
+                    ctx.lineWidth = 10 * alpha;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, sl.range * 0.85, sl.angle - sl.arc * 0.55, sl.angle + sl.arc * 0.55);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                for (const b of this.bullets) {
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.lineWidth = b.isShotgun ? 2.5 : 3.5;
+                    ctx.beginPath();
+                    ctx.moveTo(b.x, b.y);
+                    ctx.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025);
+                    ctx.stroke();
+                }
+
+                for (const ball of this.balls) {
+                    ctx.fillStyle = '#ea580c';
+                    ctx.beginPath();
+                    ctx.arc(ball.x, ball.y, 11, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#fed7aa';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            }
+
+            drawCanopyAndRoofs(ctx, camLeft, camTop, w, h) {
+                const p = this.player;
+
+                for (const cab of this.cabins) {
+                    if (cab.playerInside) continue;
+                    const x0 = cab.x - cab.w / 2 - 8;
+                    const y0 = cab.y - cab.h / 2 - 8;
+                    const rw = cab.w + 16;
+                    const rh = cab.h + 16;
+
+                    ctx.fillStyle = '#291a10';
+                    ctx.fillRect(x0, y0, rw, rh);
+                    ctx.strokeStyle = '#1c110a';
+                    ctx.lineWidth = 3;
+                    ctx.strokeRect(x0, y0, rw, rh);
+
+                    ctx.strokeStyle = '#452c1b';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(x0, cab.y);
+                    ctx.lineTo(x0 + rw, cab.y);
+                    ctx.stroke();
+
+                    const doorWallX = cab.doorSide === 'left' ? x0 : x0 + rw;
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.fillRect(doorWallX - 3, cab.y - 26, 6, 52);
+                }
+
+                for (const tree of this.trees) {
+                    if (tree.x < camLeft - 120 || tree.x > camLeft + w + 120 || tree.y < camTop - 120 || tree.y > camTop + h + 120) continue;
+
+                    ctx.save();
+                    ctx.translate(tree.x, tree.y);
+
+                    if (tree.fallen) {
+                        ctx.rotate(tree.fallAngle);
+                        ctx.fillStyle = '#3b2313';
+                        ctx.fillRect(0, -10, 120, 20);
+                        ctx.fillStyle = '#143320';
+                        ctx.beginPath();
+                        ctx.arc(95, 0, 34, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                        continue;
+                    }
+
+                    const distToPlayer = Math.hypot(p.x - tree.x, p.y - tree.y);
+                    ctx.globalAlpha = distToPlayer < tree.crownRadius + 24 ? 0.32 : 0.96;
+
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+                    ctx.beginPath();
+                    ctx.arc(-10, 12, tree.crownRadius * 0.95, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#3b2313';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, tree.trunkRadius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (tree.choppable) {
+                        ctx.strokeStyle = '#facc15';
+                        ctx.lineWidth = 3.5;
+                        ctx.beginPath();
+                        ctx.arc(0, 0, tree.trunkRadius + 6, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+
+                    ctx.fillStyle = tree.isPine ? '#0d2b1a' : '#12331f';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, tree.crownRadius, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = tree.isPine ? '#133d25' : '#18452a';
+                    ctx.beginPath();
+                    ctx.arc(-3, -3, tree.crownRadius * 0.72, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = tree.isPine ? '#1b5233' : '#215937';
+                    ctx.beginPath();
+                    ctx.arc(-5, -5, tree.crownRadius * 0.42, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            }
+
+            drawParticles(ctx) {
+                for (const pt of this.particles) {
+                    if (pt.type === 'dust') {
+                        ctx.fillStyle = 'rgba(254, 249, 195, 0.25)';
+                        ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+                    } else {
+                        ctx.fillStyle = pt.color;
+                        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+                    }
+                }
+            }
+
+            drawLightingAndDarkness(ctx, camLeft, camTop, w, h) {
+                const p = this.player;
+                const px = p.x - camLeft;
+                const py = p.y - camTop;
+
+                if (!this.lightCanvas || this.lightCanvas.width !== w || this.lightCanvas.height !== h) {
+                    this.lightCanvas = document.createElement('canvas');
+                    this.lightCanvas.width = w;
+                    this.lightCanvas.height = h;
+                    this.lightCtx = this.lightCanvas.getContext('2d');
+                }
+
+                const lctx = this.lightCtx;
+                lctx.globalCompositeOperation = 'source-over';
+                lctx.fillStyle = 'rgba(3, 5, 10, 0.84)';
+                lctx.fillRect(0, 0, w, h);
+
+                lctx.globalCompositeOperation = 'destination-out';
+
+                const ambientAura = lctx.createRadialGradient(px, py, 25, px, py, 195);
+                ambientAura.addColorStop(0, 'rgba(0, 0, 0, 0.92)');
+                ambientAura.addColorStop(0.6, 'rgba(0, 0, 0, 0.45)');
+                ambientAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                lctx.fillStyle = ambientAura;
+                lctx.beginPath();
+                lctx.arc(px, py, 195, 0, Math.PI * 2);
+                lctx.fill();
+
+                if (p.flashlightOn) {
+                    const beamRange = 540;
+                    const coneHalf = 0.56;
+                    const beamGrad = lctx.createRadialGradient(px, py, 15, px, py, beamRange);
+                    beamGrad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+                    beamGrad.addColorStop(0.65, 'rgba(0, 0, 0, 0.88)');
+                    beamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+                    lctx.fillStyle = beamGrad;
+                    lctx.beginPath();
+                    lctx.moveTo(px, py);
+                    lctx.arc(px, py, beamRange, p.angle - coneHalf, p.angle + coneHalf);
+                    lctx.closePath();
+                    lctx.fill();
+                }
+
+                for (const tr of this.traders) {
+                    const tx = tr.x - 65 - camLeft;
+                    const ty = tr.y + 45 - camTop;
+                    const fireAura = lctx.createRadialGradient(tx, ty, 15, tx, ty, 220);
+                    fireAura.addColorStop(0, 'rgba(0, 0, 0, 0.95)');
+                    fireAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                    lctx.fillStyle = fireAura;
+                    lctx.beginPath();
+                    lctx.arc(tx, ty, 220, 0, Math.PI * 2);
+                    lctx.fill();
+                }
+
+                ctx.drawImage(this.lightCanvas, 0, 0);
+
+                if (p.flashlightOn) {
+                    const tint = ctx.createRadialGradient(px, py, 20, px, py, 500);
+                    tint.addColorStop(0, 'rgba(254, 249, 195, 0.14)');
+                    tint.addColorStop(1, 'rgba(254, 249, 195, 0)');
+                    ctx.fillStyle = tint;
+                    ctx.beginPath();
+                    ctx.moveTo(px, py);
+                    ctx.arc(px, py, 500, p.angle - 0.54, p.angle + 0.54);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                for (const en of this.enemies) {
+                    const ex = en.x - camLeft;
+                    const ey = en.y - camTop;
+                    if (ex < -30 || ex > w + 30 || ey < -30 || ey > h + 30) continue;
+
+                    ctx.save();
+                    ctx.translate(ex, ey);
+                    ctx.rotate(en.angle);
+                    ctx.fillStyle = en.isMonster ? '#ff003c' : '#facc15';
+                    ctx.shadowColor = en.isMonster ? '#ff003c' : '#facc15';
+                    ctx.shadowBlur = 9;
+                    ctx.beginPath();
+                    ctx.arc(17, en.isMonster ? -6 : -3.5, 2.3, 0, Math.PI * 2);
+                    ctx.arc(17, en.isMonster ? 6 : 3.5, 2.3, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
             }
 
             loop(now) {
-                const dt = Math.min(0.05, (now - this.lastTime) / 1000);
-                this.lastTime = now;
+                const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+                this.lastFrame = now;
+
                 this.update(dt);
-                this.draw();
-                requestAnimationFrame(this.loop.bind(this));
+                this.render();
+
+                requestAnimationFrame((t) => this.loop(t));
             }
         }
 
-        // Запуск
-        window.onload = () => {
-            new Game();
+        window.onload = function () {
+            window.game = new DarkWoodsGame();
+            window.game.renderHotbar();
+            window.game.updateHUD();
+            window.game.resizeCanvas();
+            window.game.bindEvents();
+            requestAnimationFrame((t) => window.game.loop(t));
         };
     </script>
 </body>
