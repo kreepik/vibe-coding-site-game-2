@@ -1,81 +1,33 @@
-/* ============================================================================
-   ГЛАВА 2 — ДВОР ЛЕСОПИЛКИ
-   Асфальтовый двор: ангары по периметру, контейнеры, машины, лужи, фонари.
-   Детализация: трещины в асфальте, гравий, мокрые пятна, разметка.
-   ========================================================================== */
-DW.LEVELS[2] = {
-  name: 'ДВОР ЛЕСОПИЛКИ',
-  sub: 'ГЛАВА 2',
-  objective: 'ПЕРЕБИТЬ ОХРАНУ ДВОРА И УЙТИ ЧЕРЕЗ СЕВЕРНЫЕ ВОРОТА',
+window.LEVELS[2] = {
+    init: function(game) {
+        game.bridgeY = -10500;
+        game.gasCollected = 0; game.gateOpen = false;
 
-  w: 46, h: 40,
-  floor: 'asphalt',
-  wallColor: '#15181c',
+        for (let i = 0; i < 400; i++) {
+            const roll = Math.random(); let type = 'swamp_grass';
+            if (roll < 0.3) type = 'puddle'; else if (roll < 0.6) type = 'moss'; else type = 'rock';
+            game.groundDetails.push({ x: (Math.random() - 0.5) * game.worldWidth, y: 260 - Math.random() * (Math.abs(game.bridgeY) + 950), type, size: 5 + Math.random() * 15, rot: Math.random() * Math.PI * 2, shade: Math.random() });
+        }
 
-  /* сумерки: темнее к краям, холодный свет */
-  dark: { color: '#050b14', a: 0.42, r: 360 },
-  tint: { color: '#12324f', a: 0.16 },
+        const houseConfigs = [{ x: -340, y: -1500, hasGas: true }, { x: 360, y: -3200, hasGas: true }, { x: -390, y: -5000, hasGas: false }, { x: 350, y: -6800, hasGas: true }, { x: -380, y: -8500, hasGas: false }];
+        houseConfigs.forEach((c, idx) => {
+            game.cabins.push({ id: idx, x: c.x, y: c.y, w: 268, h: 216, doorSide: idx % 2 === 0 ? 'right' : 'left', hingeX: idx % 2 === 0 ? c.x + 127 : c.x - 127, hingeY: c.y - 34, doorLength: 68, doorAngle: 0, doorTargetAngle: 0, doorCreakCd: 0, chests: [{ x: c.x, y: c.y, opened: false, isGas: c.hasGas }], innerWalls: [], playerInside: false });
+        });
 
-  spawn: { x: 23, y: 36 },
-  areas: [{ x: 1, y: 1, w: 44, h: 38 }],
+        game.traders = [{ id: 0, x: 250, y: -2400, stock: game.createTraderStock() }];
+        [-800, -2200, -4100, -7500].forEach((by, i) => game.barrels.push({ id: i, x: (Math.random() - 0.5) * 500, y: by, radius: 17, hp: 25, exploded: false }));
+        [-1200, -3500, -6000].forEach((ay, i) => game.ambushZones.push({ id: i, y: ay, triggered: false }));
 
-  /* здания двора — сплошные блоки, обходим по коридорам */
-  holes: [
-    { x: 8, y: 7, w: 12, h: 7 },     /* ангар слева */
-    { x: 28, y: 20, w: 10, h: 8 },   /* склад справа */
-    { x: 5, y: 24, w: 7, h: 6 }      /* бытовка */
-  ],
+        for(let i=0; i<30; i++) game.traps.push({ x: (Math.random() - 0.5) * 800, y: -1000 - (Math.random() * 8500), radius: 18, active: true });
 
-  exit: { x: 20, y: 1, w: 4, h: 2, to: 3 },
+        for (let i = 0; i < 600; i++) {
+            const tx = (Math.random() - 0.5) * (game.worldWidth - 100); const ty = 260 - Math.random() * (Math.abs(game.bridgeY) + 1100);
+            if (Math.abs(tx) < 120) continue;
+            if (ty < game.bridgeY + 260 && Math.abs(tx) < 380) continue;
+            game.trees.push({ x: tx, y: ty, trunkRadius: 15, crownRadius: 40 + Math.random() * 20, isPine: false, rot: 0, choppable: false, hp: 3, fallen: false, fallAngle: 0 });
+        }
 
-  scatter: [{ t: 'cone', n: 14 }, { t: 'puddle', n: 22 }],
-
-  chests: [{ x: 3, y: 18 }, { x: 41, y: 11 }, { x: 22, y: 8 }, { x: 39, y: 32 }],
-
-  enemies: [
-    { x: 22, y: 33, t: 'thug' }, { x: 16, y: 31, t: 'gunner' },
-    { x: 31, y: 32, t: 'thug' }, { x: 12, y: 20, t: 'gunner' },
-    { x: 24, y: 26, t: 'thug' }, { x: 35, y: 32, t: 'gunner' },
-    { x: 40, y: 24, t: 'thug' }, { x: 20, y: 17, t: 'gunner' },
-    { x: 33, y: 14, t: 'thug' }, { x: 10, y: 11, t: 'gunner' },
-    { x: 24, y: 10, t: 'thug' }, { x: 41, y: 6, t: 'gunner' }
-  ],
-
-  props: [
-    /* ворота и выезд (север) */
-    { t: 'lamp', x: 18, y: 2 }, { t: 'lamp', x: 26, y: 2 },
-    { t: 'cone', x: 19, y: 3 }, { t: 'cone', x: 21, y: 3 }, { t: 'cone', x: 25, y: 3 },
-
-    /* стоянка: машины */
-    { t: 'car', x: 33, y: 34 }, { t: 'car', x: 37, y: 34 },
-    { t: 'car', x: 12, y: 16 }, { t: 'car', x: 36, y: 16 },
-    { t: 'car', x: 19, y: 23 },
-
-    /* контейнеры вдоль стен */
-    { t: 'container', x: 5, y: 4 }, { t: 'container', x: 23, y: 4 },
-    { t: 'container', x: 33, y: 5 }, { t: 'container', x: 3, y: 32 },
-    { t: 'container', x: 42, y: 28 }, { t: 'container', x: 42, y: 20 },
-
-    /* мусор и бочки */
-    { t: 'dumpster', x: 11, y: 6 }, { t: 'dumpster', x: 39, y: 36 },
-    { t: 'dumpster', x: 6, y: 20 },
-    { t: 'barrel', x: 14, y: 6 }, { t: 'barrel', x: 15, y: 7 },
-    { t: 'barrel', x: 30, y: 37 }, { t: 'barrel', x: 29, y: 37 },
-    { t: 'barrel', x: 8, y: 33 }, { t: 'barrel', x: 21, y: 13 },
-
-    /* ящики у ангара */
-    { t: 'crate', x: 24, y: 8 }, { t: 'crate', x: 25, y: 8 },
-    { t: 'crate', x: 24, y: 9 }, { t: 'crate', x: 38, y: 25 },
-    { t: 'crate', x: 39, y: 26 }, { t: 'crate', x: 27, y: 33 },
-
-    /* фонари по двору */
-    { t: 'lamp', x: 15, y: 21 }, { t: 'lamp', x: 30, y: 21 },
-    { t: 'lamp', x: 20, y: 15 }, { t: 'lamp', x: 34, y: 26 },
-    { t: 'lamp', x: 9, y: 15 }, { t: 'lamp', x: 43, y: 14 },
-
-    /* забор-секции (декор, проходим) */
-    { t: 'fence', x: 17, y: 18 }, { t: 'fence', x: 18, y: 18 },
-    { t: 'fence', x: 19, y: 18 }, { t: 'fence', x: 40, y: 9 },
-    { t: 'fence', x: 41, y: 9 }
-  ]
+        game.generator = { x: 0, y: game.bridgeY + 200 };
+        game.exitGate = { x: 0, y: game.bridgeY - 300 };
+    }
 };
