@@ -1,3 +1,4 @@
+window.LEVELS = window.LEVELS || {};
 window.LEVELS[1] = {
     init: function(game) {
         game.bridgeY = -10500;
