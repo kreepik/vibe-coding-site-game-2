@@ -2,173 +2,566 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DARK WOODS: ESCAPE</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Press+Start+2P&family=Rubik+Glitch&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
     <style>
-        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-        html, body { margin: 0; padding: 0; width: 100%; height: 100%; background-color: #050608; color: #f4f4f5; font-family: 'Inter', sans-serif; overflow: hidden; }
+        * { box-sizing: border-box; user-select: none; }
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #050608; color: #f4f4f5; font-family: 'Inter', sans-serif; overflow: hidden; }
         .font-pixel { font-family: 'Press Start 2P', monospace; }
-        .font-glitch { font-family: 'Rubik Glitch', cursive; }
         #gameCanvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
-        .hotline-border { border: 2px solid #f43f5e; box-shadow: 0 0 20px rgba(244, 63, 94, 0.35), inset 0 0 15px rgba(244, 63, 94, 0.15); }
-        .hotline-text-glow { text-shadow: 2px 2px 0px #be123c, -2px -2px 0px #06b6d4; }
-        .rarity-common { border-color: #9ca3af; box-shadow: 0 0 25px rgba(156, 163, 175, 0.35); }
-        .rarity-uncommon { border-color: #22c55e; box-shadow: 0 0 30px rgba(34, 197, 94, 0.45); }
-        .rarity-rare { border-color: #3b82f6; box-shadow: 0 0 35px rgba(59, 130, 246, 0.55); }
-        .rarity-epic { border-color: #a855f7; box-shadow: 0 0 40px rgba(168, 85, 247, 0.65); }
-        .rarity-legendary { border-color: #eab308; box-shadow: 0 0 48px rgba(234, 179, 8, 0.75); }
-        .rarity-mythic { border-color: #f43f5e; box-shadow: 0 0 55px rgba(244, 63, 94, 0.9); }
-        .hotbar-slot { transition: transform 0.1s ease, border-color 0.1s ease, background-color 0.1s ease; position: relative; }
-        .hotbar-slot.active { border-color: #f43f5e; background-color: rgba(244, 63, 94, 0.22); transform: translateY(-5px) scale(1.05); box-shadow: 0 0 14px rgba(244, 63, 94, 0.5); }
-        .retro-btn { background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%); border: 2px solid #fda4af; box-shadow: 0 4px 0 #4c0519, 0 0 20px rgba(244, 63, 94, 0.45); transition: transform 0.08s, filter 0.1s; }
-        .retro-btn:hover { filter: brightness(1.12); }
+        .retro-btn { background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%); border: 2px solid #fda4af; box-shadow: 0 4px 0 #4c0519; transition: transform 0.08s; cursor: pointer; }
         .retro-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #4c0519; }
-        @keyframes pulseBadge { 0%, 100% { transform: translateY(0px) scale(1); } 50% { transform: translateY(-3px) scale(1.05); } }
-        .badge-float { animation: pulseBadge 1.8s ease-in-out infinite; }
-        .scanlines { background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%); background-size: 100% 4px; }
-        #poisonOverlay { position: absolute; inset: 0; pointer-events: none; z-index: 10; opacity: 0; transition: opacity 0.3s; background: radial-gradient(circle, rgba(34,197,94,0) 40%, rgba(34,197,94,0.5) 100%); }
+        .scanlines { background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%); background-size: 100% 4px; position: absolute; inset: 0; pointer-events: none; z-index: 10; }
     </style>
 </head>
 <body>
-    <div id="gameContainer" class="relative w-full h-full">
+    <div class="relative w-full h-full">
         <canvas id="gameCanvas"></canvas>
-        <div class="scanlines absolute inset-0 pointer-events-none z-10"></div>
-        <div id="damageOverlay" class="absolute inset-0 pointer-events-none z-10 opacity-0 transition-opacity duration-150" style="background: radial-gradient(circle, rgba(225,29,72,0) 45%, rgba(225,29,72,0.72) 100%);"></div>
-        <div id="poisonOverlay" class="absolute inset-0 pointer-events-none z-10"></div>
+        <div class="scanlines"></div>
 
-        <div id="hudOverlay" class="absolute inset-0 pointer-events-none p-3 sm:p-5 flex flex-col justify-between z-20 hidden">
-            <!-- HUD оставил как было, он не влияет на запуск -->
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="bg-zinc-950/90 border border-rose-500/50 px-4 py-3 rounded-xl shadow-lg">
-                    <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-rose-400">
-                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-                        <span id="questTitle">ЦЕЛЬ: ДОБРАТЬСЯ ДО МОСТА</span>
-                    </div>
-                    <div class="mt-2 flex items-center gap-3">
-                        <div class="w-44 sm:w-56 h-3 bg-zinc-900 border border-zinc-700 rounded-full overflow-hidden">
-                            <div id="distanceBar" class="h-full bg-gradient-to-r from-rose-600 via-amber-500 to-cyan-400 transition-all duration-150" style="width: 0%;"></div>
-                        </div>
-                        <span id="distanceText" class="font-pixel text-xs text-cyan-300">0 / 350м</span>
-                    </div>
-                    <div id="questSubtext" class="text-[11px] text-zinc-400 mt-1.5">Двигайтесь на север по лесу.</div>
+        <!-- Игровой интерфейс -->
+        <div id="hud" class="absolute inset-0 pointer-events-none p-4 flex flex-col justify-between hidden z-20">
+            <div class="flex justify-between items-start">
+                <div class="bg-zinc-900/90 border border-rose-500/50 p-3 rounded-xl shadow-lg">
+                    <div class="text-rose-400 font-bold text-xs uppercase" id="questTitle">ЦЕЛЬ: ДОБРАТЬСЯ ДО МОСТА</div>
+                    <div class="text-white text-xs mt-1" id="questSub">Идите на север</div>
                 </div>
-                <div class="flex flex-col items-end gap-2">
-                    <div class="flex items-center gap-3 bg-zinc-950/90 border border-zinc-800 px-4 py-2.5 rounded-xl shadow-lg pointer-events-auto">
-                        <div class="flex items-center gap-1.5"><span class="text-base">🪙</span><span id="coinsText" class="font-pixel text-sm text-yellow-400">35</span></div>
-                        <div class="w-px h-5 bg-zinc-800"></div>
-                        <div class="flex items-center gap-1.5"><span class="text-zinc-400 text-[11px] font-bold">ПАТРОНЫ:</span><span id="ammoText" class="font-pixel text-sm text-white">16</span></div>
-                        <div class="w-px h-5 bg-zinc-800"></div>
-                        <div class="flex items-center gap-1.5"><span class="text-zinc-400 text-[11px] font-bold">УБИТО:</span><span id="killsText" class="font-pixel text-sm text-rose-400">0</span></div>
-                        <div class="w-px h-5 bg-zinc-800"></div>
-                        <button id="pauseBtn" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-amber-300 cursor-pointer">⏸ ПАУЗА</button>
-                        <button id="soundToggleBtn" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-cyan-300 cursor-pointer">🔊 ЗВУК</button>
-                    </div>
+                <div class="bg-zinc-900/90 border border-zinc-700 p-3 rounded-xl flex gap-4 text-xs font-bold pointer-events-auto">
+                    <div><span class="text-yellow-400">🪙</span> <span id="coinsText">0</span></div>
+                    <div><span class="text-cyan-400">ПАТРОНЫ:</span> <span id="ammoText">0</span></div>
+                    <div><span class="text-rose-400">УБИТО:</span> <span id="killsText">0</span></div>
+                    <button id="pauseBtn" class="text-amber-400 hover:text-white transition">⏸ ПАУЗА</button>
                 </div>
             </div>
-            <div class="flex flex-col items-center justify-center my-auto">
-                <div id="toastBanner" class="px-4 py-2 rounded-xl bg-zinc-950/95 border border-cyan-400/70 text-xs sm:text-sm font-bold text-cyan-300 shadow-xl opacity-0 transition-opacity duration-200 mb-24">Уведомление</div>
-                <div id="interactBanner" class="mt-20 px-4 py-2 rounded-xl bg-zinc-950/95 border-2 border-amber-400 text-xs sm:text-sm font-bold text-white shadow-2xl hidden flex items-center gap-2.5 badge-float">
-                    <kbd class="px-2 py-0.5 bg-amber-400 text-zinc-950 font-pixel text-xs rounded">E</kbd>
-                    <span id="interactLabel">Взаимодействие</span>
+            <div class="flex justify-between items-end">
+                <div class="bg-zinc-900/90 border border-zinc-700 p-3 rounded-xl w-64">
+                    <div class="flex justify-between text-xs font-bold mb-1"><span class="text-rose-400">HP</span><span id="hpText">100/100</span></div>
+                    <div class="w-full h-3 bg-zinc-800 rounded overflow-hidden"><div id="hpBar" class="h-full bg-rose-500 w-full transition-all"></div></div>
                 </div>
-            </div>
-            <div class="flex flex-col lg:flex-row items-center lg:items-end justify-between gap-3">
-                <div class="bg-zinc-950/90 border border-zinc-800 p-3.5 rounded-xl w-72 shadow-lg">
-                    <div class="flex justify-between items-center text-xs font-bold mb-1"><span class="text-rose-400">ЗДОРОВЬЕ</span><span id="hpText" class="font-pixel text-xs text-white">100 / 100</span></div>
-                    <div class="w-full h-3.5 bg-zinc-900 rounded overflow-hidden border border-zinc-700 mb-2.5"><div id="hpBar" class="h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-150" style="width: 100%;"></div></div>
-                    <div class="flex justify-between items-center text-[11px] font-bold mb-1"><span class="text-cyan-400">ВЫНОСЛИВОСТЬ [SHIFT]</span><span id="staminaText" class="font-mono text-cyan-300">100%</span></div>
-                    <div class="w-full h-2.5 bg-zinc-900 rounded overflow-hidden border border-zinc-700"><div id="staminaBar" class="h-full bg-gradient-to-r from-cyan-500 to-teal-300 transition-all duration-75" style="width: 100%;"></div></div>
-                </div>
-                <div id="hotbarContainer" class="flex items-center gap-1 sm:gap-1.5 bg-zinc-950/90 border border-zinc-800 p-2 rounded-xl shadow-lg pointer-events-auto overflow-x-auto max-w-full"></div>
-                <div class="hidden sm:flex items-center gap-2 bg-zinc-950/90 border border-zinc-800 px-3.5 py-2.5 rounded-xl shadow-lg text-xs">
-                    <div class="pr-2.5 border-r border-zinc-800"><div class="text-[10px] text-zinc-400 font-bold">ФОНАРЬ [F]</div><div id="flashlightHudState" class="font-pixel text-[10px] text-amber-400 mt-0.5">ВКЛ</div></div>
-                    <div><div class="text-[10px] text-zinc-400 font-bold">ХИЛ [Q]</div><div class="font-pixel text-[10px] text-emerald-400 mt-0.5">БИНТ</div></div>
-                </div>
+                <div id="hotbar" class="flex gap-2 pointer-events-auto"></div>
             </div>
         </div>
 
-        <div id="introScreen" class="absolute inset-0 bg-zinc-950/95 flex items-center justify-center p-4 sm:p-6 z-40">
-            <div class="max-w-2xl w-full bg-zinc-900/95 hotline-border rounded-2xl p-6 sm:p-8 shadow-2xl">
-                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-4 mb-5">
-                    <div>
-                        <div class="text-[10px] font-pixel text-cyan-400 tracking-widest uppercase mb-1">TOP-DOWN NEON SURVIVAL</div>
-                        <h1 class="font-glitch text-3xl sm:text-4xl text-white hotline-text-glow tracking-wide">DARK WOODS: ESCAPE</h1>
-                    </div>
-                    <span class="px-3 py-1 bg-rose-500/20 border border-rose-500 rounded-lg font-pixel text-[10px] text-rose-300">EDITION 2D</span>
-                </div>
-                <div class="bg-zinc-950/90 border border-zinc-800 rounded-xl p-4 sm:p-5 mb-6">
-                    <div class="flex items-center gap-2 text-xs font-bold text-rose-400 uppercase tracking-wider mb-2"><span>📼</span><span>Запись #01 — Предыстория</span></div>
-                    <p class="text-sm sm:text-base text-zinc-200 leading-relaxed">Поздний звонок на автоответчик. Координаты в глухом лесу на севере и короткая фраза: «Если хочешь выбраться живым — доберись до старого моста до рассвета».</p>
-                </div>
-                <button id="startGameBtn" class="retro-btn w-full py-4 rounded-xl font-pixel text-sm sm:text-base text-white cursor-pointer tracking-wider">ВОЙТИ В ЛЕС</button>
-            </div>
+        <!-- Стартовый экран -->
+        <div id="startScreen" class="absolute inset-0 bg-zinc-950/95 flex flex-col items-center justify-center z-50">
+            <h1 class="font-pixel text-4xl text-white mb-6 text-center leading-relaxed" style="text-shadow: 4px 4px 0 #be123c;">DARK WOODS<br><span class="text-xl">ESCAPE</span></h1>
+            <button id="startBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-white text-sm">ВОЙТИ В ЛЕС</button>
+            <p class="text-zinc-500 text-xs mt-4">WASD - Ходьба | ЛКМ - Стрельба | E - Взаимодействие | F - Фонарь</p>
         </div>
 
-        <div id="pauseModal" class="absolute inset-0 bg-black/85 hidden items-center justify-center p-4 z-50">
-            <div class="max-w-md w-full bg-zinc-900 border-2 border-cyan-400 rounded-2xl p-6 text-center shadow-2xl">
-                <div class="text-[10px] font-pixel text-cyan-400 uppercase tracking-widest mb-2">ИГРА ПРИОСТАНОВЛЕНА</div>
-                <h2 class="font-glitch text-3xl text-white hotline-text-glow mb-3">ПАУЗА</h2>
-                <div class="space-y-3">
-                    <button id="resumeGameBtn" class="retro-btn w-full py-3.5 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">ПРОДОЛЖИТЬ [ESC / P]</button>
-                    <button id="restartFromPauseBtn" class="w-full py-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 font-pixel text-xs text-zinc-200 cursor-pointer transition">НАЧАТЬ ЗАНОВО</button>
-                </div>
-            </div>
+        <!-- Экран паузы -->
+        <div id="pauseScreen" class="absolute inset-0 bg-black/80 flex flex-col items-center justify-center hidden z-50">
+            <h2 class="font-pixel text-3xl text-white mb-6">ПАУЗА</h2>
+            <button id="resumeBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-white text-sm mb-4">ПРОДОЛЖИТЬ</button>
+            <button id="restartBtn" class="text-zinc-400 hover:text-white underline text-sm">Начать заново</button>
         </div>
 
-        <div id="transitionModal" class="absolute inset-0 bg-black hidden items-center justify-center p-4 z-50 flex-col text-center">
-            <h2 id="transitionTitle" class="font-glitch text-4xl sm:text-5xl text-white hotline-text-glow mb-3">УРОВЕНЬ 2</h2>
-            <p id="transitionDesc" class="text-sm sm:text-base text-zinc-300 max-w-md mb-6">Болотная лесопилка</p>
-            <button id="continueBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">ДАЛЕЕ</button>
+        <!-- Экран перехода уровней -->
+        <div id="transitionScreen" class="absolute inset-0 bg-black flex flex-col items-center justify-center hidden z-50">
+            <h2 id="transitionTitle" class="font-pixel text-4xl text-white mb-4">УРОВЕНЬ 2</h2>
+            <p id="transitionDesc" class="text-zinc-400 mb-8">Болотная лесопилка</p>
+            <button id="nextLevelBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-white text-sm">ДАЛЕЕ</button>
         </div>
 
-        <div id="lootModal" class="absolute inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
-            <div id="lootCard" class="max-w-md w-full bg-zinc-900 border-4 rounded-2xl p-6 text-center rarity-common transform transition-all">
-                <div id="lootRarityBadge" class="inline-block px-3.5 py-1 rounded-full text-[10px] font-pixel uppercase tracking-wider mb-3">ОБЫЧНОЕ</div>
-                <div id="lootIcon" class="text-6xl my-3 drop-shadow-lg">🩹</div>
-                <h2 id="lootTitle" class="font-pixel text-lg sm:text-xl text-white mb-2">БИНТ</h2>
-                <p id="lootDesc" class="text-sm text-zinc-300 mb-4 leading-relaxed">Описание предмета</p>
-                <div id="lootStats" class="bg-zinc-950 border border-zinc-800 rounded-xl py-2.5 px-3 text-xs font-mono text-cyan-300 mb-5">Характеристики</div>
-                <button id="claimLootBtn" class="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-pixel text-xs sm:text-sm font-bold cursor-pointer shadow-lg transition">ПОЛУЧИТЬ</button>
-            </div>
-        </div>
-
-        <div id="endScreen" class="absolute inset-0 bg-zinc-950/95 hidden flex-col items-center justify-center p-6 text-center z-50">
-            <div id="endBadge" class="px-3.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500 text-rose-400 font-pixel text-[10px] mb-3">ВЫ ПОГИБЛИ</div>
-            <h2 id="endTitle" class="font-glitch text-4xl sm:text-5xl text-white hotline-text-glow mb-3">КОНЕЦ ПУТИ</h2>
-            <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-7 max-w-md w-full">
-                <div class="bg-zinc-900 border border-zinc-800 p-3.5 rounded-xl"><div class="text-[10px] text-zinc-400 font-bold">УБИТО</div><div id="statKills" class="font-pixel text-base sm:text-lg text-rose-400 mt-1">0</div></div>
-                <div class="bg-zinc-900 border border-zinc-800 p-3.5 rounded-xl"><div class="text-[10px] text-zinc-400 font-bold">МОНЕТЫ</div><div id="statCoins" class="font-pixel text-base sm:text-lg text-yellow-400 mt-1">0</div></div>
-                <div class="bg-zinc-900 border border-zinc-800 p-3.5 rounded-xl"><div class="text-[10px] text-zinc-400 font-bold">ВРЕМЯ</div><div id="statTime" class="font-pixel text-base sm:text-lg text-cyan-400 mt-1">0с</div></div>
-            </div>
-            <button id="restartBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-xs sm:text-sm text-white cursor-pointer">ИГРАТЬ СНОВА</button>
+        <!-- Экран смерти -->
+        <div id="deathScreen" class="absolute inset-0 bg-black/90 flex flex-col items-center justify-center hidden z-50">
+            <h2 class="font-pixel text-4xl text-rose-600 mb-4">ВЫ ПОГИБЛИ</h2>
+            <p class="text-zinc-400 mb-8">Лес забрал вас...</p>
+            <button id="restartDeathBtn" class="retro-btn px-8 py-4 rounded-xl font-pixel text-white text-sm">ПОПРОБОВАТЬ СНОВА</button>
         </div>
     </div>
 
-    <!-- ЖЕСТКИЙ ПОРЯДОК ПОДКЛЮЧЕНИЯ! -->
-    <script src="level1.js"></script>
-    <script src="level2.js"></script>
-    <script src="level3.js"></script>
-    <script src="game.js"></script>
     <script>
-        // Запускаем игру только после того, как все уровни и движок загрузились
-        const game = new DarkWoodsGame();
-        game.bindEvents();
-        game.resizeCanvas();
-        game.renderHotbar();
-        game.updateHUD();
-        let lastFrame = performance.now();
-        function gameLoop(now) {
-            const dt = Math.min(0.05, (now - lastFrame) / 1000);
-            lastFrame = now;
-            game.update(dt);
-            game.render();
-            requestAnimationFrame(gameLoop);
+        // ==========================================
+        // ВСЯ ИГРА В ОДНОМ СКРИПТЕ
+        // ==========================================
+
+        // Звуки
+        class AudioEngine {
+            constructor() { this.ctx = null; this.muted = false; }
+            init() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === 'suspended') this.ctx.resume(); }
+            noise(duration, freq, type = 'lowpass', vol = 0.2) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const len = Math.floor(this.ctx.sampleRate * duration); const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate); const data = buf.getChannelData(0);
+                    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+                    const src = this.ctx.createBufferSource(); src.buffer = buf; const filter = this.ctx.createBiquadFilter(); filter.type = type; filter.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    const gain = this.ctx.createGain(); gain.gain.setValueAtTime(vol, this.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    src.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination); src.start();
+                } catch (e) {}
+            }
+            tone(f1, f2, duration, type = 'sawtooth', vol = 0.15) {
+                if (this.muted || !this.ctx) return;
+                try {
+                    const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+                    osc.type = type; osc.frequency.setValueAtTime(f1, this.ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(Math.max(20, f2), this.ctx.currentTime + duration);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                    osc.connect(gain); gain.connect(this.ctx.destination); osc.start(); osc.stop(this.ctx.currentTime + duration);
+                } catch (e) {}
+            }
+            shot() { this.noise(0.15, 2000, 'lowpass', 0.3); this.tone(300, 50, 0.1, 'sawtooth', 0.2); }
+            hit() { this.noise(0.1, 800, 'lowpass', 0.2); this.tone(150, 40, 0.1, 'square', 0.1); }
+            hurt() { this.tone(100, 30, 0.2, 'sawtooth', 0.3); }
+            pickup() { this.tone(800, 1200, 0.1, 'sine', 0.1); }
         }
-        requestAnimationFrame(gameLoop);
+
+        // Предметы
+        const ITEMS = {
+            knife: { id: 'knife', name: 'Нож', kind: 'melee', icon: '🔪', damage: 40, cooldown: 0.3, range: 60 },
+            pistol: { id: 'pistol', name: 'Пистолет', kind: 'gun', icon: '🔫', damage: 50, cooldown: 0.25, ammoCost: 1 },
+            shotgun: { id: 'shotgun', name: 'Дробовик', kind: 'gun', icon: '💥', damage: 30, cooldown: 0.7, pellets: 6, spread: 0.3, ammoCost: 2 },
+            axe: { id: 'axe', name: 'Топор', kind: 'axe', icon: '🪓', damage: 80, cooldown: 0.5, range: 70 }
+        };
+
+        // Главный класс
+        class Game {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.audio = new AudioEngine();
+                this.state = 'MENU'; // MENU, PLAYING, PAUSED, TRANSITION, DEAD
+                this.level = 1;
+                this.world = { w: 2000, h: -10000 };
+                
+                this.player = { x: 0, y: 0, vx: 0, vy: 0, angle: 0, hp: 100, maxHp: 100, radius: 18, ammo: 30, coins: 0, kills: 0, attackCd: 0, swing: 0 };
+                this.inv = [ITEMS.knife, ITEMS.pistol, null, null, null, null, null, null, null];
+                this.slot = 0;
+                
+                this.camera = { x: 0, y: 0, shake: 0 };
+                this.mouse = { x: 0, y: 0, worldX: 0, worldY: 0, down: false };
+                this.keys = {};
+                
+                this.enemies = [];
+                this.bullets = [];
+                this.trees = [];
+                this.cabins = [];
+                this.traders = [];
+                this.gasCans = 0;
+                this.bridgeRepaired = false;
+                this.gateOpen = false;
+                this.escapeCar = null;
+                this.generator = null;
+                this.exitGate = null;
+
+                this.setupEvents();
+                this.resize();
+                this.generateLevel(1);
+                this.renderHotbar();
+                this.updateHUD();
+                
+                // Запускаем цикл
+                this.lastTime = performance.now();
+                requestAnimationFrame(this.loop.bind(this));
+            }
+
+            resize() { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; }
+
+            setupEvents() {
+                window.addEventListener('resize', () => this.resize());
+                
+                document.getElementById('startBtn').addEventListener('click', () => {
+                    this.audio.init();
+                    document.getElementById('startScreen').classList.add('hidden');
+                    document.getElementById('hud').classList.remove('hidden');
+                    this.state = 'PLAYING';
+                });
+
+                document.getElementById('pauseBtn').addEventListener('click', () => this.togglePause());
+                document.getElementById('resumeBtn').addEventListener('click', () => this.togglePause());
+                document.getElementById('restartBtn').addEventListener('click', () => window.location.reload());
+                document.getElementById('restartDeathBtn').addEventListener('click', () => window.location.reload());
+                
+                document.getElementById('nextLevelBtn').addEventListener('click', () => {
+                    document.getElementById('transitionScreen').classList.add('hidden');
+                    document.getElementById('hud').classList.remove('hidden');
+                    this.level++;
+                    this.generateLevel(this.level);
+                    this.state = 'PLAYING';
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    this.mouse.x = e.clientX;
+                    this.mouse.y = e.clientY;
+                });
+
+                window.addEventListener('mousedown', (e) => {
+                    if (this.state !== 'PLAYING' || e.target.closest('button')) return;
+                    if (e.button === 0) { this.mouse.down = true; this.attack(); }
+                });
+
+                window.addEventListener('mouseup', (e) => {
+                    if (e.button === 0) this.mouse.down = false;
+                });
+
+                window.addEventListener('wheel', (e) => {
+                    if (this.state !== 'PLAYING') return;
+                    this.slot = (this.slot + (e.deltaY > 0 ? 1 : -1) + 9) % 9;
+                    this.renderHotbar();
+                });
+
+                window.addEventListener('keydown', (e) => {
+                    this.keys[e.code] = true;
+                    if (e.code === 'KeyF') this.player.flashlightOn = !this.player.flashlightOn;
+                    if (e.code === 'KeyE') this.interact();
+                    if (e.code === 'Escape') this.togglePause();
+                    if (e.code.startsWith('Digit')) {
+                        const n = parseInt(e.code.replace('Digit', '')) - 1;
+                        if (n >= 0 && n < 9) { this.slot = n; this.renderHotbar(); }
+                    }
+                });
+
+                window.addEventListener('keyup', (e) => this.keys[e.code] = false);
+            }
+
+            togglePause() {
+                if (this.state === 'PLAYING') {
+                    this.state = 'PAUSED';
+                    document.getElementById('pauseScreen').classList.remove('hidden');
+                } else if (this.state === 'PAUSED') {
+                    this.state = 'PLAYING';
+                    document.getElementById('pauseScreen').classList.add('hidden');
+                }
+            }
+
+            renderHotbar() {
+                const container = document.getElementById('hotbar');
+                container.innerHTML = '';
+                for (let i = 0; i < 9; i++) {
+                    const item = this.inv[i];
+                    const active = i === this.slot;
+                    const div = document.createElement('div');
+                    div.className = `w-12 h-12 rounded-xl border-2 flex items-center justify-center text-xl cursor-pointer ${active ? 'border-rose-500 bg-rose-500/20' : 'border-zinc-700 bg-zinc-900/80'}`;
+                    div.innerHTML = item ? item.icon : '';
+                    div.onclick = () => { this.slot = i; this.renderHotbar(); };
+                    container.appendChild(div);
+                }
+            }
+
+            updateHUD() {
+                document.getElementById('hpText').textContent = `${Math.ceil(this.player.hp)}/${this.player.maxHp}`;
+                document.getElementById('hpBar').style.width = `${(this.player.hp / this.player.maxHp) * 100}%`;
+                document.getElementById('coinsText').textContent = this.player.coins;
+                document.getElementById('ammoText').textContent = this.player.ammo;
+                document.getElementById('killsText').textContent = this.player.kills;
+
+                const qTitle = document.getElementById('questTitle');
+                const qSub = document.getElementById('questSub');
+                if (this.level === 1) {
+                    if (this.bridgeRepaired) { qTitle.textContent = 'ЦЕЛЬ: СЕСТЬ В МАШИНУ'; qSub.textContent = 'Бегите к машине!'; }
+                    else { qTitle.textContent = 'ЦЕЛЬ: ПОЧИНИТЬ МОСТ'; qSub.textContent = `Срублено деревьев: ${this.treesChopped}/5`; }
+                } else if (this.level === 2) {
+                    if (this.gateOpen) { qTitle.textContent = 'ЦЕЛЬ: ПРОЙТИ В ВОРОТА'; qSub.textContent = 'Идите к воротам!'; }
+                    else { qTitle.textContent = 'ЦЕЛЬ: НАЙТИ КАНИСТРЫ'; qSub.textContent = `Собрано: ${this.gasCans}/3`; }
+                }
+            }
+
+            generateLevel(lvl) {
+                this.enemies = []; this.bullets = []; this.trees = []; this.cabins = []; this.traders = [];
+                this.player.x = 0; this.player.y = 0;
+                this.player.ammo = 30; this.gasCans = 0; this.bridgeRepaired = false; this.gateOpen = false;
+                this.treesChopped = 0;
+
+                if (lvl === 1) {
+                    for (let i = 0; i < 100; i++) {
+                        this.trees.push({ x: (Math.random() - 0.5) * 1500, y: -Math.random() * 8000, r: 30 + Math.random() * 20, choppable: i < 5, fallen: false });
+                    }
+                    this.cabins.push({ x: -300, y: -2000, w: 200, h: 150 });
+                    this.cabins.push({ x: 300, y: -4000, w: 200, h: 150 });
+                    this.escapeCar = { x: 0, y: -9500 };
+                } else if (lvl === 2) {
+                    for (let i = 0; i < 80; i++) {
+                        this.trees.push({ x: (Math.random() - 0.5) * 1500, y: -Math.random() * 8000, r: 30 + Math.random() * 20, choppable: false, fallen: false });
+                    }
+                    this.cabins.push({ x: -400, y: -2000, w: 250, h: 180, hasGas: true });
+                    this.cabins.push({ x: 400, y: -5000, w: 250, h: 180, hasGas: true });
+                    this.cabins.push({ x: -400, y: -7000, w: 250, h: 180, hasGas: true });
+                    this.generator = { x: 0, y: -9200 };
+                    this.exitGate = { x: 0, y: -9800 };
+                } else if (lvl === 3) {
+                    this.cabins.push({ x: 0, y: -5000, w: 400, h: 300 });
+                    this.exitGate = { x: 0, y: -9800 };
+                }
+
+                this.updateHUD();
+            }
+
+            spawnEnemy() {
+                if (this.enemies.length > 15) return;
+                const isMonster = Math.random() < 0.5;
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 600 + Math.random() * 200;
+                
+                this.enemies.push({
+                    x: this.player.x + Math.cos(angle) * dist,
+                    y: this.player.y + Math.sin(angle) * dist,
+                    hp: isMonster ? 100 : 60,
+                    maxHp: isMonster ? 100 : 60,
+                    speed: isMonster ? 150 : 200,
+                    damage: isMonster ? 25 : 15,
+                    radius: isMonster ? 25 : 18,
+                    isMonster,
+                    attackCd: 0
+                });
+            }
+
+            attack() {
+                const p = this.player;
+                if (p.attackCd > 0) return;
+                const item = this.inv[this.slot];
+                if (!item) return;
+
+                p.attackCd = item.cooldown;
+
+                if (item.kind === 'gun') {
+                    if (p.ammo < item.ammoCost) return;
+                    p.ammo -= item.ammoCost;
+                    this.audio.shot();
+                    this.camera.shake = 5;
+                    const pellets = item.pellets || 1;
+                    for (let i = 0; i < pellets; i++) {
+                        const a = p.angle + (Math.random() - 0.5) * (item.spread || 0);
+                        this.bullets.push({ x: p.x, y: p.y, vx: Math.cos(a) * 1500, vy: Math.sin(a) * 1500, life: 0.5, damage: item.damage });
+                    }
+                } else if (item.kind === 'melee' || item.kind === 'axe') {
+                    p.swing = 0.2;
+                    this.audio.hit();
+                    for (let i = this.enemies.length - 1; i >= 0; i--) {
+                        const e = this.enemies[i];
+                        const dx = e.x - p.x; const dy = e.y - p.y;
+                        const dist = Math.hypot(dx, dy);
+                        const diff = Math.abs(Math.atan2(dy, dx) - p.angle);
+                        if (dist < item.range + e.radius && diff < 1.0) {
+                            e.hp -= item.damage;
+                            if (e.hp <= 0) { this.enemies.splice(i, 1); p.kills++; this.updateHUD(); }
+                        }
+                    }
+                    // Рубим деревья
+                    if (item.kind === 'axe') {
+                        for (const t of this.trees) {
+                            if (t.choppable && !t.fallen && Math.hypot(t.x - p.x, t.y - p.y) < 80) {
+                                t.fallen = true; this.treesChopped++;
+                                if (this.treesChopped >= 5) this.bridgeRepaired = true;
+                                this.updateHUD();
+                            }
+                        }
+                    }
+                }
+            }
+
+            interact() {
+                const p = this.player;
+                for (const c of this.cabins) {
+                    if (Math.hypot(p.x - c.x, p.y - c.y) < 100) {
+                        if (c.hasGas && this.gasCans < 3) {
+                            this.gasCans++; this.audio.pickup(); c.hasGas = false;
+                            this.updateHUD();
+                        }
+                    }
+                }
+                if (this.level === 1 && this.bridgeRepaired && Math.hypot(p.x - this.escapeCar.x, p.y - this.escapeCar.y) < 100) {
+                    this.nextLevel();
+                }
+                if (this.level === 2) {
+                    if (this.gasCans >= 3 && Math.hypot(p.x - this.generator.x, p.y - this.generator.y) < 100) {
+                        this.gateOpen = true; this.audio.pickup();
+                    }
+                    if (this.gateOpen && Math.hypot(p.x - this.exitGate.x, p.y - this.exitGate.y) < 100) {
+                        this.nextLevel();
+                    }
+                }
+                if (this.level === 3 && Math.hypot(p.x - this.exitGate.x, p.y - this.exitGate.y) < 100) {
+                    this.state = 'MENU';
+                    document.getElementById('deathScreen').classList.remove('hidden');
+                    document.querySelector('#deathScreen h2').textContent = 'ВЫ ВЫЖИЛИ!';
+                }
+            }
+
+            nextLevel() {
+                this.state = 'TRANSITION';
+                document.getElementById('hud').classList.add('hidden');
+                document.getElementById('transitionScreen').classList.remove('hidden');
+                document.getElementById('transitionTitle').textContent = `УРОВЕНЬ ${this.level + 1}`;
+                if (this.level === 1) document.getElementById('transitionDesc').textContent = 'Болотная лесопилка';
+                else document.getElementById('transitionDesc').textContent = 'Белая лаборатория';
+            }
+
+            update(dt) {
+                if (this.state !== 'PLAYING') return;
+                const p = this.player;
+                
+                if (p.attackCd > 0) p.attackCd -= dt;
+                if (p.swing > 0) p.swing -= dt;
+                if (this.camera.shake > 0) this.camera.shake -= dt * 50;
+
+                // Движение
+                let ix = 0, iy = 0;
+                if (this.keys['KeyW'] || this.keys['ArrowUp']) iy -= 1;
+                if (this.keys['KeyS'] || this.keys['ArrowDown']) iy += 1;
+                if (this.keys['KeyA'] || this.keys['ArrowLeft']) ix -= 1;
+                if (this.keys['KeyD'] || this.keys['ArrowRight']) ix += 1;
+                const len = Math.hypot(ix, iy);
+                if (len > 0) { ix /= len; iy /= len; }
+
+                const spd = (this.keys['ShiftLeft'] ? 300 : 220);
+                p.vx += (ix * spd - p.vx) * Math.min(1, 15 * dt);
+                p.vy += (iy * spd - p.vy) * Math.min(1, 15 * dt);
+                p.x += p.vx * dt; p.y += p.vy * dt;
+
+                // Камера
+                this.camera.x += (p.x - this.camera.x) * Math.min(1, 8 * dt);
+                this.camera.y += (p.y - this.camera.y) * Math.min(1, 8 * dt);
+
+                // Прицел
+                this.mouse.worldX = this.camera.x - this.canvas.width / 2 + this.mouse.x;
+                this.mouse.worldY = this.camera.y - this.canvas.height / 2 + this.mouse.y;
+                p.angle = Math.atan2(this.mouse.worldY - p.y, this.mouse.worldX - p.x);
+
+                // Стрельба зажатием
+                if (this.mouse.down && p.attackCd <= 0 && this.inv[this.slot]?.kind === 'gun') {
+                    this.attack();
+                }
+
+                // Спавн врагов
+                if (Math.random() < 0.02) this.spawnEnemy();
+
+                // Обновление врагов
+                for (let i = this.enemies.length - 1; i >= 0; i--) {
+                    const e = this.enemies[i];
+                    if (e.attackCd > 0) e.attackCd -= dt;
+                    const dx = p.x - e.x, dy = p.y - e.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 1) {
+                        e.x += (dx / dist) * e.speed * dt;
+                        e.y += (dy / dist) * e.speed * dt;
+                    }
+                    if (dist < e.radius + p.radius && e.attackCd <= 0) {
+                        p.hp -= e.damage; e.attackCd = 1.0;
+                        this.audio.hurt(); this.camera.shake = 10;
+                        this.updateHUD();
+                        if (p.hp <= 0) {
+                            this.state = 'DEAD';
+                            document.getElementById('hud').classList.add('hidden');
+                            document.getElementById('deathScreen').classList.remove('hidden');
+                        }
+                    }
+                }
+
+                // Пули
+                for (let i = this.bullets.length - 1; i >= 0; i--) {
+                    const b = this.bullets[i];
+                    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+                    for (let j = this.enemies.length - 1; j >= 0; j--) {
+                        const e = this.enemies[j];
+                        if (Math.hypot(b.x - e.x, b.y - e.y) < e.radius) {
+                            e.hp -= b.damage;
+                            if (e.hp <= 0) { this.enemies.splice(j, 1); p.kills++; this.updateHUD(); }
+                            this.bullets.splice(i, 1);
+                            break;
+                        }
+                    }
+                    if (b.life <= 0) this.bullets.splice(i, 1);
+                }
+            }
+
+            draw() {
+                const ctx = this.ctx;
+                const w = this.canvas.width;
+                const h = this.canvas.height;
+                
+                // Фон
+                ctx.fillStyle = this.level === 1 ? '#0c1610' : (this.level === 2 ? '#0f1715' : '#111827');
+                ctx.fillRect(0, 0, w, h);
+
+                const camX = this.camera.x - w / 2 + (Math.random() - 0.5) * this.camera.shake;
+                const camY = this.camera.y - h / 2 + (Math.random() - 0.5) * this.camera.shake;
+
+                ctx.save();
+                ctx.translate(-camX, -camY);
+
+                // Рисуем деревья
+                for (const t of this.trees) {
+                    ctx.fillStyle = '#3b2313';
+                    ctx.beginPath(); ctx.arc(t.x, t.y, t.r * 0.4, 0, Math.PI*2); ctx.fill();
+                    if (!t.fallen) {
+                        ctx.fillStyle = t.choppable ? '#166534' : '#064e3b';
+                        if (t.choppable) { ctx.shadowColor = '#facc15'; ctx.shadowBlur = 20; }
+                        ctx.beginPath(); ctx.arc(t.x, t.y, t.r, 0, Math.PI*2); ctx.fill();
+                        ctx.shadowBlur = 0;
+                    }
+                }
+
+                // Рисуем дома
+                for (const c of this.cabins) {
+                    ctx.fillStyle = '#593319';
+                    ctx.fillRect(c.x - c.w/2, c.y - c.h/2, c.w, c.h);
+                    if (c.hasGas) {
+                        ctx.fillStyle = '#facc15'; ctx.font = '24px Arial'; ctx.textAlign = 'center';
+                        ctx.fillText('⛽', c.x, c.y + 8);
+                    }
+                }
+
+                // Машина / Генератор
+                if (this.level === 1 && this.escapeCar) {
+                    ctx.fillStyle = '#be123c';
+                    ctx.fillRect(this.escapeCar.x - 40, this.escapeCar.y - 80, 80, 160);
+                }
+                if (this.level === 2) {
+                    if (this.generator) {
+                        ctx.fillStyle = '#334155';
+                        ctx.fillRect(this.generator.x - 40, this.generator.y - 30, 80, 60);
+                    }
+                    if (this.exitGate) {
+                        ctx.fillStyle = this.gateOpen ? '#22c55e' : '#64748b';
+                        ctx.fillRect(this.exitGate.x - 100, this.exitGate.y - 20, 200, 40);
+                    }
+                }
+
+                // Враги
+                for (const e of this.enemies) {
+                    ctx.fillStyle = e.isMonster ? '#ef4444' : '#a1a1aa';
+                    ctx.beginPath(); ctx.arc(e.x, e.y, e.radius, 0, Math.PI*2); ctx.fill();
+                    // HP бар
+                    if (e.hp < e.maxHp) {
+                        ctx.fillStyle = '#000'; ctx.fillRect(e.x - 20, e.y - e.radius - 10, 40, 5);
+                        ctx.fillStyle = '#ef4444'; ctx.fillRect(e.x - 20, e.y - e.radius - 10, 40 * (e.hp/e.maxHp), 5);
+                    }
+                }
+
+                // Пули
+                for (const b of this.bullets) {
+                    ctx.fillStyle = '#fde68a';
+                    ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI*2); ctx.fill();
+                }
+
+                // Игрок
+                const p = this.player;
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.angle);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.beginPath(); ctx.arc(0, 0, p.radius, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(10, -4, 25, 8); // Оружие
+                ctx.restore();
+
+                ctx.restore();
+            }
+
+            loop(now) {
+                const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+                this.lastTime = now;
+                this.update(dt);
+                this.draw();
+                requestAnimationFrame(this.loop.bind(this));
+            }
+        }
+
+        // Запуск
+        window.onload = () => {
+            new Game();
+        };
     </script>
 </body>
 </html>
